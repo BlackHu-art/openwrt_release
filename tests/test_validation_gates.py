@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import unittest
 
 import yaml
@@ -41,6 +42,25 @@ class ValidationGates(unittest.TestCase):
         environment = dict(self.job.get('env', {}), **steps[regression].get('env', {}))
         for required in ('REQUIRE_XRAY_TEST_CORE', 'REQUIRE_FW876_XRAY_TEST_CORE', 'REQUIRE_SIMPLE_OBFS_DOWNLOAD', 'REQUIRE_SMARTDNS_DOWNLOAD', 'REQUIRE_KCONFIG_CONF', 'OPENCLASH_REQUIRE_RUBY34', 'OPENCLASH_REQUIRE_NODE', 'OPENCLASH_REQUIRE_MIHOMO'):
             self.assertEqual(str(environment.get(required)), '1', required + ' must be enforced')
+
+    def test_ci_apt_disables_only_the_unused_microsoft_production_source(self):
+        helper = ROOT / 'wrt_core/disable_ci_microsoft_apt.sh'
+        with tempfile.TemporaryDirectory(prefix='ci-apt-') as directory:
+            sources = Path(directory)
+            microsoft = sources / 'microsoft-prod.list'
+            microsoft.write_text('deb https://packages.microsoft.com/ubuntu/24.04/prod noble main\n')
+            ubuntu = sources / 'ubuntu.sources'
+            ubuntu.write_text('URIs: http://archive.ubuntu.com/ubuntu\nSuites: noble\n')
+            nodesource = sources / 'nodesource.list'
+            nodesource.write_text('deb https://deb.nodesource.com/node_26.x nodistro main\n')
+            for _ in range(2):
+                result = subprocess.run([bash_executable(), bash_path(helper), bash_path(sources)],
+                                        capture_output=True, text=True, timeout=15)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertFalse(microsoft.exists())
+            self.assertTrue(microsoft.with_suffix('.list.disabled').is_file())
+            self.assertTrue(ubuntu.is_file())
+            self.assertTrue(nodesource.is_file())
 
     def test_plugin_repair_inputs_trigger_validation(self):
         triggers = self.workflow.get('on', self.workflow.get(True, {}))

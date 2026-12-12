@@ -77,7 +77,9 @@ jobs:
         uses: actions/checkout@v7.0.0
 
       - name: Build System Setup
-        run: sudo bash wrt_core/setup_ci_environment.sh
+        run: |
+          sudo bash wrt_core/disable_ci_microsoft_apt.sh
+          sudo bash wrt_core/setup_ci_environment.sh
 
       - name: Set Build Date and Timezone
         env:
