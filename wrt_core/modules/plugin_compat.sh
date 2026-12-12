@@ -46,16 +46,14 @@ apply_plugin_compat_patches() {
 
 fix_adguardhome_compat() (
     local package_dir=$1 table="$BASE_PATH/compat/adguardhome/source-files.tsv"
-    local temp_base scratch patch_file path blob temporary i
-    local patches=(adguardhome-update-safety.patch adguardhome-noop-update.patch) files=()
+    local temp_base scratch path blob temporary
+    local patch_file="$BASE_PATH/patches/adguardhome-update-safety.patch" files=()
     [[ -d "$package_dir" && -s "$table" ]] || {
         echo '错误：AdGuard Home 源码或基线清单不存在。' >&2; return 1;
     }
-    for patch_file in "${patches[@]}"; do
-        [[ -s "$BASE_PATH/patches/$patch_file" ]] || {
-            echo "错误：AdGuard Home 补丁不存在：$patch_file" >&2; return 1;
-        }
-    done
+    [[ -s "$patch_file" ]] || {
+        echo "错误：AdGuard Home 补丁不存在：$patch_file" >&2; return 1;
+    }
     temp_base=$(cd "${TMPDIR:-/tmp}" && pwd -P) || return 1
     scratch=$(mktemp -d "$temp_base/adguard-compat.XXXXXX") || return 1
     case "$scratch" in
@@ -70,24 +68,18 @@ fix_adguardhome_compat() (
         mkdir -p "$scratch/$(dirname "$path")" || return 1
         cp -p "$package_dir/$path" "$scratch/$path" || return 1
     done < "$table"
-    [[ ${#files[@]} -eq 3 ]] || return 1
-    # The UPX removal overlaps the older patch's context. Normalize complete
-    # patches in reverse order in scratch, never in the real source package.
-    for ((i=${#patches[@]}-1; i>=0; i--)); do
-        patch_file="$BASE_PATH/patches/${patches[$i]}"
-        if git -C "$scratch" apply --reverse --check "$patch_file" >/dev/null 2>&1; then
-            git -C "$scratch" apply --reverse "$patch_file" || return 1
-        fi
-    done
+    [[ ${#files[@]} -eq 5 ]] || return 1
+    # Verify the same raw baseline for untouched and fully patched sources.
+    if git -C "$scratch" apply --reverse --check "$patch_file" >/dev/null 2>&1; then
+        git -C "$scratch" apply --reverse "$patch_file" || return 1
+    fi
     while read -r blob path; do
         if [[ $(git hash-object --no-filters "$scratch/$path") != "$blob" ]]; then
             echo "错误：AdGuard Home 上游文件发生未审查或不完整的变化：$path" >&2
             return 1
         fi
     done < "$table"
-    for patch_file in "${patches[@]}"; do
-        git -C "$scratch" apply "$BASE_PATH/patches/$patch_file" || return 1
-    done
+    git -C "$scratch" apply "$patch_file" || return 1
     for path in "${files[@]}"; do
         cmp -s "$scratch/$path" "$package_dir/$path" && continue
         temporary=$(mktemp "$package_dir/$path.adgfix.XXXXXX") || return 1

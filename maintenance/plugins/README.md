@@ -11,7 +11,7 @@
 不会自动更新受管副本，也不能把第一批参考版本表当作当前固件版本表。SmartDNS 包装来源现已固定到下表已有审核提交；其快照、pin 与兼容基线需要一起审核更新。
 当前迁移范围与验证边界见 [fw876 集成说明](../../docs/fw876-core-migration.md)。
 
-获取日期：2026-10-22（Asia/Shanghai）。项目基线：`6d76ce124426086bbc5f90a9fcb9fcc0ba3b0a41`。完整来源、提交、Git tree、版本原始字段和内容清单入口见 [sources.lock.json](sources.lock.json)。
+第一批获取日期为 2026-10-22（Asia/Shanghai），AdGuard Home LuCI 快照于 2026-12-12 更新。项目基线为`6d76ce124426086bbc5f90a9fcb9fcc0ba3b0a41`。完整来源、提交、Git tree、版本原始字段和内容清单入口见 [sources.lock.json](sources.lock.json)。
 
 ## 第一批来源与版本
 
@@ -20,9 +20,9 @@
 | [SmartDNS 软件包](smartdns/package) | [ZqinKing/openwrt-smartdns](https://github.com/ZqinKing/openwrt-smartdns) | 默认分支 `master` | `cdf0de1d3e64` | `1.2025.47-1` |
 | [SmartDNS LuCI](smartdns/luci-app-smartdns) | [pymumu/luci-app-smartdns](https://github.com/pymumu/luci-app-smartdns) | 默认分支 `master` | `581e5e816d92` | `1.2026.48.2-2` |
 | [OpenClash](openclash/luci-app-openclash) | [kenzok8/small-package](https://github.com/kenzok8/small-package)，仅 `luci-app-openclash/` | 默认分支 `main` | `3d5609257639` | `0.48.002`，未显式声明 release |
-| [AdGuard Home LuCI](adguardhome/luci-app-adguardhome) | [ZqinKing/luci-app-adguardhome](https://github.com/ZqinKing/luci-app-adguardhome) | 默认分支 `main` | `36108202f326` | 未显式声明版本/release，以提交标识 |
+| [AdGuard Home LuCI](adguardhome/luci-app-adguardhome) | [ZqinKing/luci-app-adguardhome](https://github.com/ZqinKing/luci-app-adguardhome) | 固定 `main` 提交 | `e36758719e64` | `1.0-9` |
 
-移除 Passwall2 后，五份原始快照清单合计 1253 个文件、38,402,012 字节（含 SSR v198.2 完整快照，不含历史派生副本、本目录说明和补充许可证）。文件数与字节数已按各快照清单核对；具体文件集合和原始 mode 以清单为准。OpenClash 包内跟踪的数据和资源文件也保留原样，没有额外下载代理核心。
+移除 Passwall2 后，五份原始快照清单合计 1262 个文件、38,441,741 字节（含 SSR v198.2 完整快照，不含历史派生副本、本目录说明和补充许可证）。文件数与字节数已按各快照清单核对；具体文件集合和原始 mode 以清单为准。OpenClash 包内跟踪的数据和资源文件也保留原样，没有额外下载代理核心。
 
 ## SSR Plus+ 固定来源与历史评估
 
@@ -37,7 +37,7 @@
 
 ## 文件记录与存储方式
 
-- `sources.lock.json` 记录来源 URL、采集时的引用策略、实际分支、完整 commit/tree、原始子目录、本地目录、提交时间、版本表达式及清单哈希。`HEAD` 表示采集时解析上游默认分支，不保证当前构建仍跟随该分支；SmartDNS 的生产入口已改为固定其已有审核提交，见下表。
+- `sources.lock.json` 记录来源 URL、采集时的引用策略、实际分支、完整 commit/tree、原始子目录、本地目录、提交时间、版本表达式及清单哈希。`HEAD` 表示采集时解析上游默认分支，不保证当前构建仍跟随该分支；SmartDNS 软件包和 AdGuard Home LuCI 的生产入口固定到各自的审核提交。
 - `manifests/<id>.json` 为每个原始文件记录相对路径、Git blob、Git mode、字节数和 SHA-256。清单与源码一同更新，单独改写清单不能作为修复通过的证据。
 - `licenses/<id>/` 保存从源仓库根额外带入的许可证，并在锁文件中注明原路径和 blob。它们不混入原始包子树。
 - 源码按 Git blob 直接导出，保留原始字节；未使用可能应用 `export-ignore` / `export-subst` 的默认 archive 结果。目录内没有嵌套 `.git`、子模块或 LFS 指针。
@@ -51,13 +51,13 @@
 | --- | --- | --- |
 | SmartDNS | [update_smartdns](../../wrt_core/modules/package_source_updates.sh) 从原仓库获取并核对固定提交 `cdf0de1d3e64984ea2c56ec873f233495ddb1de0`，再执行 WebUI 提交字段/按需下载适配、[优化补丁](../../wrt_core/patches/100-smartdns-optimize.patch) 和 CC 修正；核心仍为 `1.2025.47-r1`，LuCI 来源不变 | [SmartDNS 下载 fixture](../../tests/fixtures/smartdns-download/README.md) 与真实 Make/下载回归；本快照本身不是已完成的兼容验证，执行边界见 [下载兼容说明](../../docs/source-download-compat.md) |
 | OpenClash | [fix_openclash_compat](../../wrt_core/modules/plugin_compat.sh) 应用六份补丁：原有 WAN 子网、checksum，以及 Ruby AST、dashboard 状态、文件名/目录校验，以及 TUN 栈兼容保护 | [plugin-runtime](../../tests/fixtures/plugin-runtime/README.md) 的下载函数与 [0.48.002 完整文件](../../tests/fixtures/openclash/0.48.002/README.md)；真实 Ruby、JavaScript、Lua 入口回归 |
-| AdGuard Home | [update_adguardhome](../../wrt_core/modules/service_fixes.sh) 获取源码后调用 `fix_adguardhome_compat`，应用稳定更新安全与无需更新时不执行 UPX 两份补丁；[三文件 blob 基线](../../wrt_core/compat/adguardhome/source-files.tsv) 在写入前校验 | [plugin-runtime](../../tests/fixtures/plugin-runtime/README.md) 的固定更新器、下载配置及 Lua 控制器；补丁组合、重复执行与源码漂移回归 |
+| AdGuard Home | [update_adguardhome](../../wrt_core/modules/service_fixes.sh) 获取固定提交后调用 `fix_adguardhome_compat`，按[文件基线](../../wrt_core/compat/adguardhome/source-files.tsv) 校验后应用稳定更新及 LuCI 兼容补丁 | 当前参考快照及 [plugin-runtime](../../tests/fixtures/plugin-runtime/README.md) 中的旧版下载链接；固定来源、重复执行和源码漂移回归 |
 
 SSR 190 系列旧补丁与运行辅助代码仅保留在 `tests/fixtures/ssrplus-legacy/`，用于历史回归；当前 v198 测试独立执行。SSR 与 HomeProxy 的实际构建输入均固定在 `wrt_core/managed/`。原始维护快照与已应用补丁的构建源码可能存在预期差异。源码获取成功和校验一致只说明快照完整，不代表新上游已通过固件构建或路由器运行验收。
 
 当前补丁行为与验证边界见 [插件兼容性说明](../../docs/plugin-compatibility.md)。Xray 完整 fw 配方、定制补丁和测试产物身份单独记录在 [共享核心版本记录](../../wrt_core/compat/proxy-cores/xray-26.10.21.json)，不改写本维护区的原始源码。
 
-OpenClash 的 Ruby AST、dashboard 和文件名修复分别适配上游 `ac3c7bf`、`4983173`、`75d34d0`；AdGuard Home 无更新时的 UPX 修复适配 `81a7d33`。OpenClash WAN #5359 / `a4b7073` 暂缓，因自定义 WAN 与默认链共存时可能选错区域，且 fw3 仅枚举 IPv4 区域。维护快照和现有 WAN 子网补丁不代表已修复该问题；来源链接和具体行为见上述兼容性说明。
+OpenClash 的 Ruby AST、dashboard 和文件名修复分别适配上游 `ac3c7bf`、`4983173`、`75d34d0`；AdGuard Home 无更新时跳过 UPX 的行为已由当前上游更新器提供。OpenClash WAN #5359 / `a4b7073` 暂缓，因自定义 WAN 与默认链共存时可能选错区域，且 fw3 仅枚举 IPv4 区域。维护快照和现有 WAN 子网补丁不代表已修复该问题；来源链接和具体行为见上述兼容性说明。
 
 ## 后续更新流程
 

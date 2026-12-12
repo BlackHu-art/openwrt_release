@@ -1,3 +1,5 @@
-74ba7268d56a401f7674aa6eb2d8a6b41bbe873b	root/usr/share/AdGuardHome/update_core.sh
+1464be6a79c5160c3caae61f73c964da0999c055	root/usr/share/AdGuardHome/update_core.sh
 e4f1c8fa731d10425150f35564ab128fd37df0a0	root/usr/share/AdGuardHome/links.txt
-e9d37a766bfd96c02bc429882ef11fc306b60b9c	luasrc/controller/AdGuardHome.lua
+658f34c0ddba5b17eed14d89af169eee3f63f6f4	luasrc/controller/AdGuardHome.lua
+961201a29dcf0dd3317f8fb5828371549ea9404b	luasrc/model/cbi/AdGuardHome/base.lua
+a3d2ffc4499e1a93f6fad258f9231a16e4f95dcb	Makefile

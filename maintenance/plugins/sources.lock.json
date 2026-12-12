@@ -138,13 +138,13 @@
       "id": "adguardhome",
       "name": "AdGuard Home LuCI",
       "repository": "https://github.com/ZqinKing/luci-app-adguardhome.git",
-      "requested_ref": "HEAD",
-      "ref_selection": "upstream-default-branch",
+      "requested_ref": "e36758719e64a499e012b04a9f33243120cae8ba",
+      "ref_selection": "pinned-commit",
       "resolved_branch": "main",
-      "commit": "36108202f326f65ab6f5a85d15adcba6538f8e8b",
-      "commit_date": "2025-09-23T14:46:00+08:00",
-      "commit_subject": "feat(firewall): Add nftables support for DNS redirection",
-      "tree": "8d903377f438583ffa32e5832c049b7cb027c5c2",
+      "commit": "e36758719e64a499e012b04a9f33243120cae8ba",
+      "commit_date": "2026-12-09T01:47:32Z",
+      "commit_subject": "chore(config): disable querylog persistence, auto filter updates, and tune default cache",
+      "tree": "d064eae401f0ae6992d4bcb277513acd5cbc13a8",
       "upstream_path": ".",
       "snapshot_kind": "repository-root",
       "local_path": "adguardhome/luci-app-adguardhome",
@@ -154,20 +154,23 @@
       },
       "package_makefile_fields": {
         "PKG_NAME": "luci-app-adguardhome",
-        "LUCI_TITLE": "LuCI app for AdGuardHome"
+        "LUCI_TITLE": "LuCI app for AdGuardHome",
+        "PKG_VERSION": "1.0",
+        "PKG_RELEASE": "9"
       },
-      "file_count": 36,
-      "total_blob_bytes": 294328,
+      "file_count": 45,
+      "total_blob_bytes": 334057,
       "git_mode_counts": {
-        "100644": 28,
-        "120000": 1,
+        "100644": 38,
         "100755": 7
       },
       "manifest": "manifests/adguardhome.json",
-      "manifest_sha256": "7383458e15723108b4bf8974a35bbd8458fbc02b605b2e28532c59df09f026d5",
+      "manifest_sha256": "8c7ec4baba808e3387037cd627a1603676a97725d64f76ab98c7c101b2482320",
       "supplemental_license_files": [],
       "nested_attributes": [],
-      "nested_ignore_files": [],
+      "nested_ignore_files": [
+        ".gitignore"
+      ],
       "snapshot_state": "unmodified-upstream-before-project-patches"
     },
     {

@@ -15,10 +15,7 @@ cleanup() {
 trap cleanup EXIT
 fail() { echo "FAIL: $*" >&2; exit 1; }
 package="$test_root/package"
-mkdir -p "$package/root/usr/share/AdGuardHome" "$package/luasrc/controller"
-cp "$fixtures/adguard-updater.sh" "$package/root/usr/share/AdGuardHome/update_core.sh"
-cp "$fixtures/adguard-links.txt" "$package/root/usr/share/AdGuardHome/links.txt"
-cp "$fixtures/AdGuardHome.lua" "$package/luasrc/controller/AdGuardHome.lua"
+cp -R "$repo_root/maintenance/plugins/adguardhome/luci-app-adguardhome" "$package"
 git init -q "$package"
 git -C "$package" config core.autocrlf false
 fix_adguardhome_compat "$package"
@@ -54,7 +51,7 @@ EOF
 cat > "$fake_bin/opkg" <<'EOF'
 #!/usr/bin/env bash
 [[ $* == 'info kernel' ]] || exit 91
-printf 'Architecture: x86_64\n'
+printf 'Architecture: %s\n' "${ADG_TEST_ARCH:-x86_64}"
 EOF
 cat > "$fake_bin/ps" <<'EOF'
 #!/usr/bin/env bash
@@ -156,8 +153,8 @@ response() { printf '%s\t%s\n' "$1" "$2" >> "$case_root/responses"; }
 run_updater() {
     local expected=$1 rc=0
     shift
-    env ADG_TEST_ROOT="$case_root" ADG_TEST_BIN="$fake_bin" \
-        bash "$test_root/updater.sh" "$@" > "$case_root/log" 2>&1 || rc=$?
+    env ADG_TEST_ROOT="$case_root" ADG_TEST_BIN="$fake_bin" ADG_TEST_ARCH="${case_arch:-x86_64}" \
+        /bin/sh "$test_root/updater.sh" "$@" > "$case_root/log" 2>&1 || rc=$?
     [[ $rc == "$expected" ]] || { cat "$case_root/log"; fail "expected exit $expected, got $rc"; }
 }
 preserved_core() {
@@ -169,7 +166,7 @@ installed_stable() {
         fail 'installed binary is not the selected stable version'
     printf 'stop nobackup\nstart\n' > "$case_root/expected-service"
     cmp "$case_root/expected-service" "$case_root/service-calls" || fail 'unexpected service lifecycle'
-    grep -Fq 'Local version: v1.0.0, cloud version: v1.0.0.' "$case_root/log" ||
+    grep -Fq 'AdGuardHome 已成功更新至 v1.0.0' "$case_root/log" ||
         fail 'success log does not report the actual installed version'
 }
 
@@ -188,6 +185,13 @@ test_first_install() {
     setup_case first-install
     rm "$case_root/core"
     response "$github" v1.0.0
+    run_updater 0
+    installed_stable
+}
+test_openwrt_arm64_arch() {
+    local case_arch=aarch64_cortex-a53
+    setup_case arm64-arch
+    response "${github/amd64/arm64}" v1.0.0
     run_updater 0
     installed_stable
 }
@@ -222,7 +226,7 @@ test_all_invalid() {
     response "$mirror" unreadable
     run_updater 1
     preserved_core
-    ! grep -Fq 'Succeeded in updating core.' "$case_root/log" || fail 'failed validation claimed success'
+    ! grep -Fq '已成功更新至' "$case_root/log" || fail 'failed validation claimed success'
 }
 test_custom_wrong_version() {
     setup_case custom-wrong
@@ -262,7 +266,7 @@ test_no_update_with_upx() {
     run_updater 0
     preserved_core
     [[ ! -e "$case_root/upx-calls" ]] || fail 'unchanged core was compressed'
-    [[ $(wc -l < "$case_root/downloads") == 1 ]] || fail 'no-update check fetched UPX or a core'
+    [[ $(wc -l < "$case_root/downloads") -eq 1 ]] || fail 'no-update check fetched UPX or a core'
     cmp "$case_root/upxflag" "$case_root/old-upxflag" || fail 'no-update check changed compression setting'
     cmp "$case_root/usr/share/AdGuardHome/links.txt" "$case_root/old-links" || fail 'no-update check changed user links'
 }
@@ -274,7 +278,7 @@ test_actual_update_with_upx() {
     response "$github" v1.0.0
     run_updater 0 "$mode"
     installed_stable
-    [[ $(wc -l < "$case_root/upx-calls") == 1 ]] || fail 'actual update skipped or repeated UPX'
+    [[ $(wc -l < "$case_root/upx-calls") -eq 1 ]] || fail 'actual update skipped or repeated UPX'
     grep -Fq '# compressed by test UPX' "$case_root/core" || fail 'actual update did not install the compressed candidate'
 }
 test_invalid_metadata() {
@@ -284,7 +288,7 @@ test_invalid_metadata() {
     response "$github" v1.0.0
     run_updater 1
     preserved_core
-    [[ $(wc -l < "$case_root/downloads") == 1 ]] || fail 'invalid stable metadata started a core download'
+    [[ $(wc -l < "$case_root/downloads") -eq 1 ]] || fail 'invalid stable metadata started a core download'
 }
 
 failures=0
@@ -294,6 +298,7 @@ check() {
     if ( "$@" ); then echo "PASS: $name"; else failures=$((failures + 1)); fi
 }
 check 'stable defaults select the pinned GitHub tag first' test_default_channel
+check 'OpenWrt aarch64 architecture resolves to arm64 asset' test_openwrt_arm64_arch
 check 'first run installs the selected stable core' test_first_install
 check 'preserved beta-first links cannot install beta/edge' test_legacy_links
 check 'wrong-version candidate falls back' test_candidate_fallback v1.0.1

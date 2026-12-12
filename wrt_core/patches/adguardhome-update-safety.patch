@@ -1,17 +1,128 @@
-Subject: AdGuard Home: validate stable downloads and prevent automatic downgrades
+Subject: AdGuard Home: preserve verified stable downloads on the reviewed LuCI release
 
-Adapt the numeric ordering fix from kenzok78 b86a36ec2fc89adf3fa9dd015dd769b4d8f7d129
-and the missing-log guard from 6aad9ba81aed80adf492c06e92aa1c74f18a45f1
-to the ZqinKing 3610820 fork, preserving its nftables redirect implementation.
-Pin stable defaults to the checked release tag, preserve existing links conffiles,
-and validate every candidate's CLI version before stopping the installed core.
+Keep version ordering, existing mirror conffiles and candidate validation. The
+upstream controller already handles a missing update log, and the current
+updater compresses only newly downloaded cores. Use the LuCI feed dependency
+path and let luci.mk register the package once.
 
+diff --git a/Makefile b/Makefile
+index a3d2ffc..e59eb12 100644
+--- a/Makefile
++++ b/Makefile
+@@ -14,7 +14,7 @@ LUCI_TITLE:=LuCI app for AdGuardHome
+ LUCI_PKGARCH:=all
+ LUCI_DEPENDS:=+ca-certs +curl +wget-ssl +PACKAGE_$(PKG_NAME)_INCLUDE_binary:adguardhome
+ # luci-compat only exists in ucode-based LuCI (24.10+)
+-ifneq ($(wildcard $(TOPDIR)/feeds/luci/luci-compat/Makefile),)
++ifneq ($(wildcard $(TOPDIR)/feeds/luci/modules/luci-compat/Makefile),)
+   LUCI_DEPENDS+= +luci-compat
+ endif
+ LUCI_DESCRIPTION:=LuCI support for AdGuardHome
+@@ -49,8 +49,8 @@ define Package/luci-app-adguardhome/postinst
+ 		/etc/init.d/adguardhome disable >/dev/null 2>&1
+ 	fi
+ 	/etc/init.d/AdGuardHome enable >/dev/null 2>&1
+-	enable="$(uci get AdGuardHome.AdGuardHome.enabled 2>/dev/null)"
+-	[ "$enable" = "1" ] && /etc/init.d/AdGuardHome reload >/dev/null 2>&1
++	enable="$$(uci get AdGuardHome.AdGuardHome.enabled 2>/dev/null)"
++	[ "$$enable" = "1" ] && /etc/init.d/AdGuardHome reload >/dev/null 2>&1
+ 	rm -f /tmp/luci-indexcache
+ 	rm -f /tmp/luci-modulecache/* 2>/dev/null
+ exit 0
+@@ -74,6 +74,3 @@ exit 0
+ endef
+ 
+ include $(TOPDIR)/feeds/luci/luci.mk
+-
+-# call BuildPackage - OpenWrt buildroot signature
+-$(eval $(call BuildPackage,luci-app-adguardhome))
+diff --git a/luasrc/model/cbi/AdGuardHome/base.lua b/luasrc/model/cbi/AdGuardHome/base.lua
+index 961201a..c39586b 100644
+--- a/luasrc/model/cbi/AdGuardHome/base.lua
++++ b/luasrc/model/cbi/AdGuardHome/base.lua
+@@ -47,13 +47,6 @@ o.inputtitle = translate("Update core version")
+ o.template = "AdGuardHome/AdGuardHome_check"
+ o.showfastconfig = not fs.access(configpath)
+ 
+-o = s:option(ListValue, "release_channel", translate("更新通道"),
+-	translate("正式版稳定；预发布版抢先体验 AdGuard 团队 beta 构建。"))
+-o:value("stable", translate("正式版 (stable)"))
+-o:value("beta", translate("预发布版 (beta)"))
+-o.default = "stable"
+-o.rmempty = false
+-
+ local port = luci.sys.exec("awk '/^  port:/{print $2;exit}' " .. configpath .. " 2>/dev/null")
+ if not port or port == "" then
+ 	port = "?"
+diff --git a/root/usr/share/AdGuardHome/links.txt b/root/usr/share/AdGuardHome/links.txt
+index e4f1c8f..d6dafce 100644
+--- a/root/usr/share/AdGuardHome/links.txt
++++ b/root/usr/share/AdGuardHome/links.txt
+@@ -1,3 +1,2 @@
+-https://static.adguard.com/adguardhome/beta/AdGuardHome_linux_${Arch}.tar.gz
+ https://github.com/AdguardTeam/AdGuardHome/releases/download/${latest_ver}/AdGuardHome_linux_${Arch}.tar.gz
+ https://static.adguard.com/adguardhome/release/AdGuardHome_linux_${Arch}.tar.gz
+diff --git a/root/usr/share/AdGuardHome/update_core.sh b/root/usr/share/AdGuardHome/update_core.sh
+index 1464be6..3f38f03 100755
 --- a/root/usr/share/AdGuardHome/update_core.sh
 +++ b/root/usr/share/AdGuardHome/update_core.sh
-@@ -23,19 +23,41 @@
- 	echo error curl and wget && EXIT 1
+@@ -61,7 +61,7 @@ get_arch(){
+ 	# 尝试多种方式获取架构：opkg → apk → uname -m
+ 	local a
+ 	a="$(opkg info kernel 2>/dev/null | grep Architecture | awk '{print $2}')"
+-	[ -z "$a" ] && a="$(apk info --architecture 2>/dev/null)"
++	[ -z "$a" ] && a="$(apk --print-arch 2>/dev/null)"
+ 	[ -z "$a" ] && a="$(uname -m)"
+ 	echo "$a"
+ }
+@@ -71,31 +71,31 @@ detect_arch(){
+ 	Archt="$(get_arch)"
+ 
+ 	case "$Archt" in
+-	i386|i686|i386|x86)
++	i386|i686|x86)
+ 		Arch="386"
+ 		;;
+ 	x86_64|x86-64|amd64)
+ 		Arch="amd64"
+ 		;;
+-	mipsel|mipsle)
++	mipsel|mipsel_*|mipsle)
+ 		Arch="mipsle"
+ 		;;
+-	mips64el|mips64le)
++	mips64el|mips64el_*|mips64le)
+ 		Arch="mips64le"
+ 		;;
+-	mips)
++	mips|mips_*)
+ 		Arch="mips"
+ 		;;
+-	mips64)
++	mips64|mips64_*)
+ 		Arch="mips64"
+ 		;;
+-	arm|armv7*|armv8*)
++	arm|arm_*|armv7*|armv8*)
+ 		Arch="arm"
+ 		;;
+ 	armeb)
+ 		Arch="armeb"
+ 		;;
+-	aarch64|arm64)
++	aarch64|aarch64_*|arm64)
+ 		Arch="arm64"
+ 		;;
+ 	*)
+@@ -105,90 +105,64 @@ detect_arch(){
+ 	esac
  }
  
+-check_latest_version(){
+-	check_wgetcurl
+-
+-	release_channel="$(uci get AdGuardHome.AdGuardHome.release_channel 2>/dev/null)"
+-	[ -z "$release_channel" ] && release_channel="stable"
 +# Read the CLI version without parsing config-check diagnostics.
 +core_version(){
 +	local output
@@ -21,7 +132,15 @@ and validate every candidate's CLI version before stopping the installed core.
 +			print $4; exit
 +		}' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$'
 +}
-+
+ 
+-	if [ "$release_channel" = "beta" ]; then
+-		echo "正在检查最新版本（预发布通道）..."
+-		# /releases 返回时间倒序的所有 release，含 prerelease。取第一条 = 最新 beta。
+-		local api_url="https://api.github.com/repos/AdguardTeam/AdGuardHome/releases"
+-	else
+-		echo "正在检查最新版本（正式版通道）..."
+-		local api_url="https://api.github.com/repos/AdguardTeam/AdGuardHome/releases/latest"
+-	fi
 +# The target is stable; equal numeric components supersede a prerelease only.
 +version_is_newer(){
 +	awk -v latest="${1#v}" -v current="${2#v}" 'BEGIN {
@@ -33,124 +152,249 @@ and validate every candidate's CLI version before stopping the installed core.
 +		exit (current ~ /^[0-9]+\.[0-9]+\.[0-9]+-/ ? 0 : 1)
 +	}'
 +}
-+
- check_latest_version(){
- 	check_wgetcurl
--	latest_ver="$($downloader - https://api.github.com/repos/AdguardTeam/AdGuardHome/releases/latest 2>/dev/null|grep -E 'tag_name' |grep -E 'v[0-9.]+' -o 2>/dev/null)"
-+	latest_ver="$($downloader - https://api.github.com/repos/AdguardTeam/AdGuardHome/releases/latest 2>/dev/null | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$')"
- 	if [ -z "${latest_ver}" ]; then
- 		echo -e "\nFailed to check latest version, please try again later."  && EXIT 1
+ 
+-	local api_result
+-	api_result="$($downloader - "$api_url" 2>/dev/null)"
+-	latest_ver="$(echo "$api_result" | grep -oE '"tag_name": *"v[^"]+"' | head -1 | sed 's/.*"v\(.*\)".*/v\1/')"
++check_latest_version(){
++	check_wgetcurl
+ 
+-	if [ -z "${latest_ver}" ]; then
++	local api_url="https://api.github.com/repos/AdguardTeam/AdGuardHome/releases/latest"
++	local api_result now_ver
++	api_result="$($downloader - "$api_url" 2>/dev/null)" || cleanup 1
++	latest_ver="$(printf '%s\n' "$api_result" | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)"
++	if ! printf '%s\n' "$latest_ver" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+ 		echo "检查最新版本失败，请稍后重试"
+ 		cleanup 1
  	fi
--	now_ver="$($binpath -c /dev/null --check-config 2>&1| grep -m 1 -E 'v[0-9.]+' -o)"
--	if [ "${latest_ver}"x != "${now_ver}"x ] || [ "$1" == "force" ]; then
-+	now_ver="$(core_version "$binpath")"
-+	if [ "$1" == "force" ] || [ -z "$now_ver" ] || version_is_newer "$latest_ver" "$now_ver"; then
- 		echo -e "Local version: ${now_ver}., cloud version: ${latest_ver}."
- 		doupdate_core
- 	else
- 		echo -e "\nLocal version: ${now_ver}, cloud version: ${latest_ver}."
--		echo -e "You're already using the latest version."
-+		echo -e "You're already using an equal or newer version."
- 		if [ ! -z "$upxflag" ]; then
- 			filesize=$(ls -l $binpath | awk '{ print $5 }')
- 			if [ $filesize -gt 8000000 ]; then
-@@ -171,33 +193,51 @@
- 		;;
- 	esac
- 	echo -e "start download"
-+	local success downloadbin actual_ver
- 	grep -v "^#" /usr/share/AdGuardHome/links.txt >/tmp/run/AdHlinks.txt
--	while read link
-+	while IFS= read -r link || [ -n "$link" ]
- 	do
-+		[ -n "$link" ] || continue
- 		eval link="$link"
--		$downloader /tmp/AdGuardHomeupdate/${link##*/} "$link" 2>&1
--		if [ "$?" != "0" ]; then
-+		# Existing conffiles may retain old beta/edge download defaults.
-+		case "$link" in
-+			*/beta/*|*/edge/*|*/releases/download/*-*/*)
-+				echo "skip prerelease download link"
-+				continue
-+				;;
-+		esac
-+		rm -rf /tmp/AdGuardHomeupdate/* >/dev/null 2>&1
-+		if ! $downloader "/tmp/AdGuardHomeupdate/${link##*/}" "$link" 2>&1; then
- 			echo "download failed try another download"
--			rm -f /tmp/AdGuardHomeupdate/${link##*/}
-+			continue
-+		fi
-+		if [ "${link##*.}" == "gz" ]; then
-+			if ! tar -zxf "/tmp/AdGuardHomeupdate/${link##*/}" -C "/tmp/AdGuardHomeupdate/"; then
-+				echo "invalid archive try another download"
-+				continue
-+			fi
-+			downloadbin="/tmp/AdGuardHomeupdate/AdGuardHome/AdGuardHome"
- 		else
--			local success="1"
--			break
-+			downloadbin="/tmp/AdGuardHomeupdate/${link##*/}"
- 		fi
-+		if [ ! -f "$downloadbin" ] || ! chmod 755 "$downloadbin"; then
-+			echo "missing core try another download"
-+			continue
-+		fi
-+		actual_ver="$(core_version "$downloadbin")"
-+		if [ "$actual_ver" != "$latest_ver" ]; then
-+			echo "core version does not match stable target try another download"
-+			continue
-+		fi
-+		success=1
-+		break
- 	done < "/tmp/run/AdHlinks.txt"
- 	rm /tmp/run/AdHlinks.txt
--	[ -z "$success" ] && echo "no download success" && EXIT 1
--	if [ "${link##*.}" == "gz" ]; then
--		tar -zxf "/tmp/AdGuardHomeupdate/${link##*/}" -C "/tmp/AdGuardHomeupdate/"
--		if [ ! -e "/tmp/AdGuardHomeupdate/AdGuardHome" ]; then
--			echo -e "Failed to download core."
--			rm -rf "/tmp/AdGuardHomeupdate" >/dev/null 2>&1
--			EXIT 1
--		fi
--		downloadbin="/tmp/AdGuardHomeupdate/AdGuardHome/AdGuardHome"
+ 
+-	if [ -x "$binpath" ]; then
+-		now_ver="$($binpath --version 2>/dev/null | grep -oE 'v[0-9.]+(-[A-Za-z0-9.]+)?' | head -1)"
+-		[ -z "$now_ver" ] && now_ver="$($binpath -c /dev/null --check-config 2>&1 | grep -oE 'v[0-9.]+(-[A-Za-z0-9.]+)?' | head -1)"
 -	else
--		downloadbin="/tmp/AdGuardHomeupdate/${link##*/}"
-+	if [ -z "$success" ]; then
-+		echo "no valid stable download"
-+		rm -rf "/tmp/AdGuardHomeupdate" >/dev/null 2>&1
-+		EXIT 1
+-		now_ver=""
+-	fi
+-
+-	echo "本地版本：${now_ver:-无}，云端版本：${latest_ver}"
+-
+-	if [ "$1" = "force" ]; then
++	now_ver="$(core_version "$binpath")"
++	echo "本地版本：${now_ver:-无}，云端版本：$latest_ver"
++	if [ "$1" = "force" ] || [ -z "$now_ver" ] || version_is_newer "$latest_ver" "$now_ver"; then
+ 		update_core
+-	elif [ -z "$now_ver" ]; then
+-		update_core
+-	elif [ "$(echo "$latest_ver" | sed 's/[^0-9.]//g')" != "$(echo "$now_ver" | sed 's/[^0-9.]//g')" ]; then
+-		# 只有云端版本号严格大于本地时才更新
+-		local newer
+-		newer="$(printf '%s\n%s' "$latest_ver" "$now_ver" | sed 's/^v//' | sort -Vr | head -1 | sed 's/^/v/')"
+-		if [ "$newer" = "$latest_ver" ] && [ "$latest_ver" != "$now_ver" ]; then
+-			update_core
+-		else
+-			echo "已是最新版本（本地版本更高或相同）"
+-			cleanup 0
+-		fi
+ 	else
+-		echo "已是最新版本"
++		echo "已是最新版本（本地版本更高或相同）"
+ 		cleanup 0
  	fi
--	chmod 755 $downloadbin
- 	echo -e "download success start copy"
- 	if [ -n "$upxflag" ]; then
- 		echo -e "start upx may take a long time"
-@@ -216,7 +256,7 @@
- 	/etc/init.d/AdGuardHome start
- 	rm -rf "/tmp/AdGuardHomeupdate" >/dev/null 2>&1
- 	echo -e "Succeeded in updating core."
--	echo -e "Local version: ${latest_ver}, cloud version: ${latest_ver}.\n"
-+	echo -e "Local version: ${actual_ver}, cloud version: ${latest_ver}.\n"
- 	EXIT 0
  }
  
---- a/root/usr/share/AdGuardHome/links.txt
-+++ b/root/usr/share/AdGuardHome/links.txt
-@@ -1,3 +1,2 @@
--https://static.adguard.com/adguardhome/beta/AdGuardHome_linux_${Arch}.tar.gz
- https://github.com/AdguardTeam/AdGuardHome/releases/download/${latest_ver}/AdGuardHome_linux_${Arch}.tar.gz
- https://static.adguard.com/adguardhome/release/AdGuardHome_linux_${Arch}.tar.gz
---- a/luasrc/controller/AdGuardHome.lua
-+++ b/luasrc/controller/AdGuardHome.lua
-@@ -116,7 +116,11 @@
- function check_update()
- 	http.prepare_content("text/plain; charset=utf-8")
- 	local fdp=tonumber(fs.readfile("/var/run/lucilogpos")) or 0
--	local f=io.open("/tmp/AdGuardHome_update.log", "r+")
-+	local f=io.open("/tmp/AdGuardHome_update.log", "r")
-+	if not f then
-+		http.write("")
-+		return
-+	end
- 	f:seek("set",fdp)
- 	local a=f:read(2048000) or ""
- 	fdp=f:seek()
+ apply_upx(){
+-	[ -z "$upxflag" ] && return
+-
+-	local target="${1:-$binpath}"
+-	[ ! -f "$target" ] && return
+-
+-	local filesize
+-	filesize="$(ls -l "$target" 2>/dev/null | awk '{print $5}')"
+-	[ -z "$filesize" ] && return
+-	[ "$filesize" -le 8000000 ] && return
+-
+-	echo "二进制文件大于 8MB，正在使用 upx 压缩..."
+-	fetch_upx
++	local target="$1"
++	[ -n "$upxflag" ] || return 0
++	fetch_upx || return 0
+ 
+ 	local UPX_DIR="/tmp/upx-${upx_ver_nov}-${Arch}_linux"
+ 	local UPX_BIN="${UPX_DIR}/upx"
+-	[ ! -x "$UPX_BIN" ] && { echo "upx 可执行文件未找到"; return; }
+-
+ 	local upx_out="/tmp/AdGuardHomeupdate/upx-packed-$$"
+-	$UPX_BIN $upxflag "$target" -o "$upx_out"
+-	local upxret=$?
+-	rm -rf "$UPX_DIR"
+-
+-	if [ $upxret -eq 0 ]; then
+-		rm -f "$target"
++	if "$UPX_BIN" $upxflag "$target" -o "$upx_out" &&
++		chmod 755 "$upx_out" && [ "$(core_version "$upx_out")" = "$latest_ver" ]; then
+ 		mv -f "$upx_out" "$target"
+-		chmod 755 "$target"
+-		echo "upx 压缩完成"
+-	else
+-		rm -f "$upx_out"
+ 	fi
++	rm -rf "$UPX_DIR"
++	rm -f "$upx_out"
+ }
+ 
+ fetch_upx(){
+@@ -196,14 +170,14 @@ fetch_upx(){
+ 	Archt_upx="$(get_arch)"
+ 
+ 	case "$Archt_upx" in
+-	i386|i686|x86|i386)  Arch="i386";;
++	i386|i686|x86)  Arch="i386";;
+ 	x86_64|x86-64|amd64) Arch="amd64";;
+-	mipsel|mipsle)       Arch="mipsel";;
+-	mips64el|mips64le)   Arch="mipsel";;
+-	mips)                 Arch="mips";;
+-	mips64)               Arch="mips";;
+-	arm|armv7*|armv8*)   Arch="arm";;
+-	aarch64|arm64)        Arch="arm64";;
++	mipsel|mipsel_*|mipsle)       Arch="mipsel";;
++	mips64el|mips64el_*|mips64le)   Arch="mipsel";;
++	mips|mips_*)                 Arch="mips";;
++	mips64|mips64_*)               Arch="mips";;
++	arm|arm_*|armv7*|armv8*)   Arch="arm";;
++	aarch64|aarch64_*|arm64)        Arch="arm64";;
+ 	*)
+ 		echo "upx：不支持的架构 $Archt_upx"
+ 		return 1
+@@ -233,86 +207,69 @@ fetch_upx(){
+ 
+ update_core(){
+ 	echo "正在更新 AdGuardHome 核心..."
+-	mkdir -p "/tmp/AdGuardHomeupdate"
+-	rm -rf "/tmp/AdGuardHomeupdate/*" 2>/dev/null
++	local work_dir="/tmp/AdGuardHomeupdate"
++	local link download archive downloadbin actual_ver
++	rm -rf "$work_dir" && mkdir -p "$work_dir" || cleanup 1
+ 
+ 	detect_arch
+ 	echo "架构：$Arch"
+ 
+-	echo "正在获取下载链接..."
+-	mkdir -p /tmp/run
+-	# 按通道生成下载源：beta 优先 static beta；stable 优先 static release
+-	if [ "$release_channel" = "beta" ]; then
+-		{
+-			echo "https://static.adguard.com/adguardhome/beta/AdGuardHome_linux_${Arch}.tar.gz"
+-			echo "https://github.com/AdguardTeam/AdGuardHome/releases/download/${latest_ver}/AdGuardHome_linux_${Arch}.tar.gz"
+-		} > /tmp/run/AdHlinks.txt
+-	else
+-		{
+-			echo "https://static.adguard.com/adguardhome/release/AdGuardHome_linux_${Arch}.tar.gz"
+-			echo "https://github.com/AdguardTeam/AdGuardHome/releases/download/${latest_ver}/AdGuardHome_linux_${Arch}.tar.gz"
+-		} > /tmp/run/AdHlinks.txt
+-	fi
+-
+-	local downloadbin=""
+-	local success=""
+-
+-	while read link; do
+-		[ -z "$link" ] && continue
+-		eval link="$link"
++	while IFS= read -r link || [ -n "$link" ]; do
++		case "$link" in
++			''|\#*|*/beta/*|*/edge/*|*/releases/download/*-*/*) continue ;;
++		esac
++		link="$(printf '%s\n' "$link" | sed -e 's|\${Arch}|'"$Arch"'|g' \
++			-e 's|\${latest_ver}|'"$latest_ver"'|g')"
++		archive="$work_dir/core-download"
++		rm -rf "$archive" "$work_dir/AdGuardHome" || cleanup 1
+ 		echo "尝试下载：$link"
+-		$downloader "/tmp/AdGuardHomeupdate/${link##*/}" "$link" 2>&1
+-		if [ $? -eq 0 ] && [ -s "/tmp/AdGuardHomeupdate/${link##*/}" ]; then
+-			downloadbin="/tmp/AdGuardHomeupdate/${link##*/}"
+-			success="1"
+-			echo "下载成功"
+-			break
+-		else
+-			echo "下载失败，尝试下一个..."
+-			rm -f "/tmp/AdGuardHomeupdate/${link##*/}"
++		$downloader "$archive" "$link" && [ -s "$archive" ] || continue
++		download="$archive"
++		case "${link%%\?*}" in
++			*.gz)
++				tar -zxf "$archive" -C "$work_dir/" || continue
++				download="$work_dir/AdGuardHome/AdGuardHome"
++				;;
++		esac
++		[ -f "$download" ] && chmod 755 "$download" || continue
++		actual_ver="$(core_version "$download")"
++		if [ "$actual_ver" != "$latest_ver" ]; then
++			echo "候选核心版本与正式版不符，尝试下一个下载源"
++			continue
+ 		fi
+-	done < /tmp/run/AdHlinks.txt
+-
+-	rm -f /tmp/run/AdHlinks.txt
+-
+-	if [ -z "$success" ]; then
+-		echo "错误：所有下载源均失败"
++		downloadbin="$download"
++		break
++	done < /usr/share/AdGuardHome/links.txt
++	if [ -z "$downloadbin" ]; then
++		echo "错误：未找到有效的正式版核心"
++		rm -rf "$work_dir"
+ 		cleanup 1
+ 	fi
+ 
+-	if [ "${downloadbin##*.}" = "gz" ]; then
+-		tar -zxf "$downloadbin" -C "/tmp/AdGuardHomeupdate/" 2>/dev/null
+-		if [ -d "/tmp/AdGuardHomeupdate/AdGuardHome" ]; then
+-			downloadbin="/tmp/AdGuardHomeupdate/AdGuardHome/AdGuardHome"
+-		else
+-			echo "错误：解压失败"
+-			cleanup 1
+-		fi
+-	fi
+-
+-	chmod 755 "$downloadbin"
+-	echo "下载完成，如已配置 upx 则进行压缩..."
+ 	apply_upx "$downloadbin"
+ 
+-	echo "正在停止服务..."
+-	/etc/init.d/AdGuardHome stop nobackup 2>/dev/null
+-
+-	echo "正在安装新二进制文件..."
+-	rm -f "$binpath" 2>/dev/null
+-	mv -f "$downloadbin" "$binpath" 2>/dev/null
+-	[ $? -ne 0 ] && { echo "mv 失败 - 磁盘空间不足？"; cleanup 1; }
+-	chmod 755 "$binpath"
+-
+-	rm -rf "/tmp/AdGuardHomeupdate" 2>/dev/null
++	# Stage on the destination filesystem before stopping the running service.
++	local staged
++	staged="$(mktemp "$binpath.update.XXXXXX")" || cleanup 1
++	if ! cp "$downloadbin" "$staged" || ! chmod 755 "$staged"; then
++		rm -f "$staged"
++		cleanup 1
++	fi
+ 
+-	echo "正在启动服务..."
++	/etc/init.d/AdGuardHome stop nobackup 2>/dev/null
++	if ! mv -f "$staged" "$binpath"; then
++		rm -f "$staged"
++		/etc/init.d/AdGuardHome start 2>/dev/null
++		cleanup 1
++	fi
++	rm -rf "$work_dir"
+ 	/etc/init.d/AdGuardHome start 2>/dev/null
+ 
+-	echo "AdGuardHome 已成功更新至 ${latest_ver}"
++	echo "AdGuardHome 已成功更新至 ${actual_ver}"
+ 	cleanup 0
+ }
+ 
+-trap "cleanup 1" SIGTERM SIGINT
++trap "cleanup 1" TERM INT
+ 
+ check_already_running
+ touch /var/run/update_core

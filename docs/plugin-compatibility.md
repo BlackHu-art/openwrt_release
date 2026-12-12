@@ -188,31 +188,27 @@ WAN 上游修复 [#5359 / a4b7073](https://github.com/vernesong/OpenClash/commit
 
 ## AdGuard Home
 
-feeds install 后，`wrt_core/modules/service_fixes.sh` 的 `update_adguardhome`
-获取 `ZqinKing/luci-app-adguardhome`，随即调用 `fix_adguardhome_compat`。
-该入口依次应用 `adguardhome-update-safety.patch` 和 `adguardhome-noop-update.patch`。
-第一份补丁修复更新器与默认下载链接：
+安装 feeds 后，`update_adguardhome` 获取
+[ZqinKing/luci-app-adguardhome e367587](https://github.com/ZqinKing/luci-app-adguardhome/commit/e36758719e64a499e012b04a9f33243120cae8ba)
+的固定提交（LuCI 插件 1.0-r9），在临时目录完成检查和补丁应用后再替换构建副本。
+该版本包含 [LAN DNS 劫持修复](https://github.com/ZqinKing/luci-app-adguardhome/commit/f6ce472f94c4b6b8441fe3c77f04928bfda44fd0)
+及[修复启用开关](https://github.com/ZqinKing/luci-app-adguardhome/commit/e72313f8bed4d6f551b041ed329edb8ba0147d48)。
+上游控制器已处理日志尚未生成的情况，更新器也只压缩新下载的候选核心。
 
-- 默认先下载 GitHub 指定稳定标签，再尝试官方稳定镜像。
-- 旧固件保留的 `links.txt` 自定义配置仍可使用；稳定更新跳过其中已知的
-  beta、edge 和 GitHub 预发布标签地址。
-- 稳定 API 标签必须符合 `vX.Y.Z`，每个下载候选执行 `--version` 并与目标
-  精确比较。坏归档、错误版本或无法运行的候选继续尝试下一镜像。
-- 所有候选无效时，在停止或替换现有核心之前失败；成功日志显示已验证的版本。
-- 自动更新不降级；同数字版本的正式版高于预发布版，手工 force 保留原有语义。
+`adguardhome-update-safety.patch` 将原有稳定更新规则移植到该版本，并适配 LuCI 的 Lua 兼容依赖：
 
-默认链接变化只影响新配置；运行时检查也覆盖被固件升级保留的旧链接配置。
+- 默认先下载 GitHub 指定正式版标签，再尝试官方正式版镜像。旧固件保留的 `links.txt` 仍可用，
+  更新时跳过其中已知的 beta、edge 和预发布标签地址。
+- 正式版标签必须符合 `vX.Y.Z`，每个候选的 `--version` 输出必须与目标一致。
+  坏归档、错误版本或无法运行的文件会回退到下一镜像。所有候选无效时保留现有核心和服务。
+- 自动更新不降级。同数字版本的正式版高于预发布版，手工 force 仍可指定重新安装当前正式版。
+  已安装核心等于或新于目标版本时，检查不会停止服务、压缩或替换核心。
 
-第二份补丁适配回移 kenzok78 的
-[81a7d33](https://github.com/kenzok78/luci-app-adguardhome/commit/81a7d330896027b82b4d13f368ebcdc8b0237d21)：
-已安装核心等于或新于目标版本、无需更新时，即使配置了 UPX，也不停止服务、压缩或替换现有核心。
-真正下载候选及显式 force 更新继续保留原有 UPX 行为。
-
-这两份补丁的上下文有重叠，入口先在临时副本中逆序归一化完整补丁，再按
-[三文件基线](../wrt_core/compat/adguardhome/source-files.tsv) 检查 `update_core.sh`、`links.txt`
-和 `AdGuardHome.lua` 的原始 Git blob，最后顺序应用补丁并发布受保护文件。
-原始源码、单份完整补丁和两份完整补丁状态均可收敛；未审查漂移、残缺补丁或缺失清单在实际源码写入前拒绝。
-重复执行保留相同文件的字节和修改时间，用户配置不在这三个受保护程序文件中。
+[文件基线](../wrt_core/compat/adguardhome/source-files.tsv) 核验五个原始 Git 文件，
+包括构建配方、更新器、默认下载链接、更新界面和 Lua 控制器。
+兼容性检查在临时副本中还原完整补丁后核验基线，再应用已审查补丁。
+原始源码和完整补丁状态都可通过，未审查漂移和残缺补丁会在写入源码前拒绝。
+重复执行保留相同文件的字节和修改时间。
 
 ## 验证与适用范围
 

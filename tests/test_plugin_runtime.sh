@@ -38,10 +38,7 @@ verify_patch_contract() {
 
 test_adguard() {
     local package="$test_root/adguard"
-    mkdir -p "$package/root/usr/share/AdGuardHome" "$package/luasrc/controller"
-    cp "$fixtures/adguard-updater.sh" "$package/root/usr/share/AdGuardHome/update_core.sh"
-    cp "$fixtures/adguard-links.txt" "$package/root/usr/share/AdGuardHome/links.txt"
-    cp "$fixtures/AdGuardHome.lua" "$package/luasrc/controller/AdGuardHome.lua"
+    cp -R "$repo_root/maintenance/plugins/adguardhome/luci-app-adguardhome" "$package"
     git init -q "$package"
     git -C "$package" config core.autocrlf false
     if [[ ${PLUGIN_FIX_MODE:-fixed} != original ]]; then
@@ -53,13 +50,13 @@ test_adguard() {
     check_wgetcurl() { downloader=fake_download; }
     fake_download() { printf '{"tag_name":"%s"}\n' "$REMOTE_VERSION"; }
     fake_binary() { printf 'AdGuard Home version %s\n' "$LOCAL_VERSION"; }
-    doupdate_core() { touch "$test_root/updated"; }
-    EXIT() { exit "$1"; }
+    update_core() { touch "$test_root/updated"; }
     version_case() {
         local current=$1 remote=$2 mode=$3 expected=$4 expected_rc=${5:-0} rc=0
         rm -f "$test_root/updated"
         (
             set +e
+            cleanup() { exit "$1"; }
             LOCAL_VERSION=$current REMOTE_VERSION=$remote
             binpath=fake_binary upxflag=''
             check_latest_version "$mode"

@@ -1,11 +1,10 @@
 # Plugin runtime regression fixtures
 
-- `adguard-updater.sh`, `adguard-links.txt` and `AdGuardHome.lua` are unchanged files from
-  [ZqinKing/luci-app-adguardhome 36108202f326f65ab6f5a85d15adcba6538f8e8b](https://github.com/ZqinKing/luci-app-adguardhome/tree/36108202f326f65ab6f5a85d15adcba6538f8e8b):
-  `root/usr/share/AdGuardHome/update_core.sh`,
-  `root/usr/share/AdGuardHome/links.txt` and
-  `luasrc/controller/AdGuardHome.lua`. The package's Makefile identifies
-  Copyright (C) 2018-2019 Lienol and Apache-2.0; see `COPYING.AdGuardHome`.
+- `adguard-links.txt` contains the unchanged legacy mirror list from
+  [ZqinKing/luci-app-adguardhome 3610820](https://github.com/ZqinKing/luci-app-adguardhome/tree/36108202f326f65ab6f5a85d15adcba6538f8e8b).
+  Current updater and controller tests read the [reviewed AdGuard Home snapshot](../../../maintenance/plugins/adguardhome/luci-app-adguardhome).
+  The previous snapshot's Makefile identifies Copyright (C) 2018-2019 Lienol
+  and Apache-2.0. See `COPYING.AdGuardHome`.
 - `openclash_curl.sh` contains the unchanged `verify_sha256_checksum` function.
   `openclash.init` contains three unchanged source excerpts, separated by
   comments: the nft and ipset startup-set blocks, and the WAN address discovery
@@ -18,7 +17,7 @@ The test applies the production patches, executes the extracted update/checksum
 and startup-set code with external commands replaced, and verifies idempotence
 and rejection of incompatible sources before any partial write. The fixtures do
 not start services, download cores, or modify host routing. `PLUGIN_FIX_MODE=original`
-can reproduce the downgrade and checksum failures without applying patches.
+runs the unchecked plugin code for comparison.
 OpenClash is tested as an untracked subdirectory of the parent source repository,
 matching sparse feed transfer, while AdGuard Home has its own cloned repository.
 This catches `git apply` silently skipping package-relative paths in a parent repo.

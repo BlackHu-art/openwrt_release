@@ -1,19 +1,42 @@
 #!/usr/bin/env bash
 # 服务包与运行时默认配置修正。
 
-update_adguardhome() {
-    local adguardhome_dir="$(get_custom_feed_package_dir)/luci-app-adguardhome"
+update_adguardhome() (
+    local feed_dir adguardhome_dir scratch source
     local repo_url="https://github.com/ZqinKing/luci-app-adguardhome.git"
+    local commit="e36758719e64a499e012b04a9f33243120cae8ba"
 
-    echo "正在更新 luci-app-adguardhome..."
-    rm -rf "$adguardhome_dir" 2>/dev/null
+    feed_dir=$(get_custom_feed_package_dir) || return 1
+    adguardhome_dir="$feed_dir/luci-app-adguardhome"
+    mkdir -p "$feed_dir" || return 1
+    scratch=$(mktemp -d "$feed_dir/.adguardhome.XXXXXX") || return 1
+    trap 'rm -rf -- "$scratch"' EXIT
+    source="$scratch/source"
 
-    if ! git_retry clone --depth 1 "$repo_url" "$adguardhome_dir"; then
-        echo "错误：从 $repo_url 克隆 luci-app-adguardhome 仓库失败" >&2
-        exit 1
+    echo "正在获取 luci-app-adguardhome 固定提交 $commit..."
+    if ! git init -q "$source" ||
+       ! git_retry -C "$source" fetch --depth=1 "$repo_url" "$commit" ||
+       ! git -C "$source" -c core.autocrlf=false checkout -q --detach "$commit" ||
+       [[ $(git -C "$source" rev-parse HEAD) != "$commit" ]]; then
+        echo "错误：无法获取已审查的 luci-app-adguardhome 提交 $commit。" >&2
+        return 1
     fi
-    fix_adguardhome_compat "$adguardhome_dir" || return 1
-}
+    fix_adguardhome_compat "$source" || return 1
+    rm -rf -- "$source/.git" || return 1
+
+    if [[ -e "$adguardhome_dir" || -L "$adguardhome_dir" ]]; then
+        mv -- "$adguardhome_dir" "$scratch/previous" || return 1
+    fi
+    if ! mv -- "$source" "$adguardhome_dir"; then
+        if [[ -e "$scratch/previous" || -L "$scratch/previous" ]]; then
+            if ! mv -- "$scratch/previous" "$adguardhome_dir"; then
+                trap - EXIT
+                echo "错误：luci-app-adguardhome 的原包留在 $scratch/previous。" >&2
+            fi
+        fi
+        return 1
+    fi
+)
 
 
 set_custom_task() {

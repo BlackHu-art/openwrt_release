@@ -14,11 +14,11 @@ dns:
   bind_hosts:
   - 0.0.0.0
   port: 1745
-  statistics_interval: 30
+  statistics_interval: 1
   querylog_enabled: true
-  querylog_file_enabled: true
+  querylog_file_enabled: false
   querylog_interval: 6h
-  querylog_size_memory: 1000
+  querylog_size_memory: 500
   anonymize_client_ip: false
   protection_enabled: true
   blocking_mode: default
@@ -48,7 +48,7 @@ dns:
   trusted_proxies:
   - 127.0.0.0/8
   - ::1/128
-  cache_size: 4194304
+  cache_size: 2097152
   cache_ttl_min: 0
   cache_ttl_max: 0
   cache_optimistic: true
@@ -59,13 +59,13 @@ dns:
   max_goroutines: 300
   ipset: []
   filtering_enabled: true
-  filters_update_interval: 24
+  filters_update_interval: 0
   parental_enabled: false
   safesearch_enabled: false
   safebrowsing_enabled: false
-  safebrowsing_cache_size: 1048576
-  safesearch_cache_size: 1048576
-  parental_cache_size: 1048576
+  safebrowsing_cache_size: 262144
+  safesearch_cache_size: 262144
+  parental_cache_size: 262144
   cache_time: 30
   rewrites: []
   blocked_services: []

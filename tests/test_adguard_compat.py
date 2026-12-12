@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Exercise ordered ADG source preparation, with no installed service access."""
+import json
 import os
 from pathlib import Path
 import shutil
@@ -8,13 +9,16 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-FIXTURES = ROOT / "tests/fixtures/plugin-runtime"
-FILES = {
-    "root/usr/share/AdGuardHome/update_core.sh": "adguard-updater.sh",
-    "root/usr/share/AdGuardHome/links.txt": "adguard-links.txt",
-    "luasrc/controller/AdGuardHome.lua": "AdGuardHome.lua",
-}
-PATCHES = ("adguardhome-update-safety.patch", "adguardhome-noop-update.patch")
+MAINTENANCE = ROOT / "maintenance/plugins"
+UPSTREAM = MAINTENANCE / "adguardhome/luci-app-adguardhome"
+FILES = (
+    "root/usr/share/AdGuardHome/update_core.sh",
+    "root/usr/share/AdGuardHome/links.txt",
+    "luasrc/controller/AdGuardHome.lua",
+    "luasrc/model/cbi/AdGuardHome/base.lua",
+    "Makefile",
+)
+PATCH = "adguardhome-update-safety.patch"
 BASH = shutil.which("bash") or r"C:\Program Files\Git\bin\bash.exe"
 
 
@@ -32,10 +36,10 @@ class AdguardSourcePreparation(unittest.TestCase):
         self.make_package(self.package)
 
     def make_package(self, package):
-        for target, fixture in FILES.items():
+        for target in FILES:
             path = package / target
             path.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(FIXTURES / fixture, path)
+            shutil.copy2(UPSTREAM / target, path)
         # Deliberately retained, mutable user content outside the program guards.
         config = package / "root/etc/config/AdGuardHome"
         config.parent.mkdir(parents=True)
@@ -58,30 +62,47 @@ class AdguardSourcePreparation(unittest.TestCase):
                                "adg-source-test", (ROOT / "wrt_core/modules/plugin_compat.sh").as_posix()],
                               env=env, capture_output=True, text=True, encoding="utf-8", timeout=120)
 
-    def test_all_complete_patch_subsets_converge_and_repeat_without_touching_user_config(self):
+    def test_raw_and_patched_source_converge_without_touching_user_config(self):
         reference = self.directory / "expected"
         self.make_package(reference)
-        for patch in PATCHES:
-            self.apply(reference, patch)
-        expected = {target: (reference / target).read_bytes() for target in FILES}
-        for mask in range(4):
-            with self.subTest(mask=mask):
-                package = self.directory / ("subset-" + str(mask))
-                self.make_package(package)
-                for index, patch in enumerate(PATCHES):
-                    if mask & (1 << index):
-                        self.apply(package, patch)
+        self.apply(reference, PATCH)
+        for package in (self.package, reference):
+            with self.subTest(package=package):
                 retained = package / "root/etc/config/AdGuardHome"
                 before = retained.read_bytes(), retained.stat().st_mtime_ns
                 result = self.prepare(package)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-                for target, data in expected.items():
-                    self.assertEqual((package / target).read_bytes(), data, target)
+                for target in FILES:
+                    self.assertEqual((package / target).read_bytes(), (reference / target).read_bytes(), target)
                 self.assertEqual((retained.read_bytes(), retained.stat().st_mtime_ns), before)
                 first = snapshot(package)
                 result = self.prepare(package)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertEqual(snapshot(package), first, "repeat changed program or user content")
+
+    def test_build_fetches_the_reviewed_commit_and_keeps_package_on_fetch_failure(self):
+        lock = json.loads((MAINTENANCE / "sources.lock.json").read_text(encoding="utf-8"))
+        source = next(item for item in lock["sources"] if item["id"] == "adguardhome")
+        env = dict(os.environ, BASE_PATH=(ROOT / "wrt_core").as_posix(),
+                   ADG_TEST_FEED=self.package.parent.as_posix(),
+                   ADG_TEST_REPO=source["repository"], ADG_TEST_PIN=source["commit"],
+                   ADG_TEST_FETCH=(self.directory / "fetch").as_posix())
+        result = subprocess.run([BASH, "--noprofile", "--norc", "-c", """
+            . "$BASE_PATH/modules/service_fixes.sh"
+            get_custom_feed_package_dir() { printf '%s\n' "$ADG_TEST_FEED"; }
+            git_retry() {
+                [[ $1 == -C && $3 == fetch && $4 == --depth=1 &&
+                   $5 == "$ADG_TEST_REPO" && $6 == "$ADG_TEST_PIN" ]] || exit 91
+                touch "$ADG_TEST_FETCH"
+                return 1
+            }
+            fix_adguardhome_compat() { exit 92; }
+            if update_adguardhome; then exit 93; fi
+            """, "adg-build-test"], env=env, capture_output=True, text=True, encoding="utf-8", errors="backslashreplace", timeout=30)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertTrue((self.directory / "fetch").is_file(), result.stdout + result.stderr)
+        self.assertTrue((self.package / "unrelated.txt").is_file())
+        self.assertEqual(list(self.package.parent.iterdir()), [self.package])
 
     def test_unreviewed_source_drift_rejects_before_any_real_write(self):
         for index, target in enumerate(FILES):
@@ -95,23 +116,22 @@ class AdguardSourcePreparation(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0, "unreviewed source was accepted")
                 self.assertEqual(snapshot(package), before, "rejection partially changed package")
 
-    def test_incomplete_old_patch_rejects_without_publishing_other_program_changes(self):
-        self.apply(self.package, PATCHES[0])
-        target = "luasrc/controller/AdGuardHome.lua"
-        shutil.copyfile(FIXTURES / FILES[target], self.package / target)
+    def test_incomplete_patch_rejects_without_publishing_other_program_changes(self):
+        self.apply(self.package, PATCH)
+        target = "root/usr/share/AdGuardHome/links.txt"
+        shutil.copy2(UPSTREAM / target, self.package / target)
         before = snapshot(self.package)
         result = self.prepare()
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(snapshot(self.package), before)
 
     def test_missing_patch_or_table_rejects_before_any_write(self):
-        for missing in ("patches/adguardhome-noop-update.patch", "compat/adguardhome/source-files.tsv"):
+        for missing in ("patches/adguardhome-update-safety.patch", "compat/adguardhome/source-files.tsv"):
             with self.subTest(missing=missing):
                 tools = self.directory / ("tools-" + Path(missing).name)
-                for patch in PATCHES:
-                    path = tools / "patches" / patch
-                    path.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copyfile(ROOT / "wrt_core/patches" / patch, path)
+                path = tools / "patches" / PATCH
+                path.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(ROOT / "wrt_core/patches" / PATCH, path)
                 table = tools / "compat/adguardhome/source-files.tsv"
                 table.parent.mkdir(parents=True)
                 shutil.copyfile(ROOT / "wrt_core/compat/adguardhome/source-files.tsv", table)

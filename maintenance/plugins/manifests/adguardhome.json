@@ -1,28 +1,56 @@
 {
   "source_id": "adguardhome",
-  "commit": "36108202f326f65ab6f5a85d15adcba6538f8e8b",
-  "tree": "8d903377f438583ffa32e5832c049b7cb027c5c2",
+  "commit": "e36758719e64a499e012b04a9f33243120cae8ba",
+  "tree": "d064eae401f0ae6992d4bcb277513acd5cbc13a8",
   "files": [
+    {
+      "path": ".gitignore",
+      "git_mode": "100644",
+      "git_blob": "10d5c0e30853e3adb120daa101b309302ad10a20",
+      "bytes": 140,
+      "sha256": "e902042f0e89dae2ee4179f5d702f325624ea703bbf7196342a94b15210687dc"
+    },
     {
       "path": "Makefile",
       "git_mode": "100644",
-      "git_blob": "62b2c5ad74716d795df4cecf620201e99bcce62f",
-      "bytes": 1393,
-      "sha256": "bc0f9bd0f9646bc924ed8c47611eb673cc3bcb63eb221dde62121c6e431ea055"
+      "git_blob": "a3d2ffc4499e1a93f6fad258f9231a16e4f95dcb",
+      "bytes": 2616,
+      "sha256": "f9a24ddcbc1afc960688693053dd071f5ea5ae3750ac987429ab4e0c13d85619"
+    },
+    {
+      "path": "README.md",
+      "git_mode": "100644",
+      "git_blob": "ecdba15bf4bce9b10365631d5acc349238e12d3e",
+      "bytes": 2754,
+      "sha256": "09875e174e26cbd54e19e74c2069d736d0dfdd958289bf7a78350c6732d9330d"
+    },
+    {
+      "path": "htdocs/luci-static/resources/adguardhome/adg.css",
+      "git_mode": "100644",
+      "git_blob": "a6ee50209dbbb26072a8eeca713b6ef19884bb8b",
+      "bytes": 11293,
+      "sha256": "5f75026b3f6a54021f867d206f79773b2cf27cef23aeb2624bab50cd201e3ee7"
+    },
+    {
+      "path": "htdocs/luci-static/resources/view/luci-app-adguardhome/index.js",
+      "git_mode": "100644",
+      "git_blob": "e483ee4217d211ff92c34b52a171bb94b08b985d",
+      "bytes": 442,
+      "sha256": "acac1e045699c7b60f4e6e7e7e7cbec608225d88a0b93973fca072563f962f26"
     },
     {
       "path": "luasrc/controller/AdGuardHome.lua",
       "git_mode": "100644",
-      "git_blob": "e9d37a766bfd96c02bc429882ef11fc306b60b9c",
-      "bytes": 4267,
-      "sha256": "c1687277a0924ecab248e68f11a2610bb15807c8023b545c47541d13d9d055a5"
+      "git_blob": "658f34c0ddba5b17eed14d89af169eee3f63f6f4",
+      "bytes": 7998,
+      "sha256": "05bc23c0e024f0c3e46d595cefc46f0d7e47a9dd218f8346b1ac9b8796be8ca5"
     },
     {
       "path": "luasrc/model/cbi/AdGuardHome/base.lua",
       "git_mode": "100644",
-      "git_blob": "6896b61effee4607938d266622012f3b73528c07",
-      "bytes": 10451,
-      "sha256": "b788d3e1a45e9a92c8cd656207ef8e163a2b99263285527ffdc78611d8a4d8cd"
+      "git_blob": "961201a29dcf0dd3317f8fb5828371549ea9404b",
+      "bytes": 8640,
+      "sha256": "4a6dd412f09f50abea02cb89a9e1ecb6fa353016d4a90410b260a71064568ddc"
     },
     {
       "path": "luasrc/model/cbi/AdGuardHome/log.lua",
@@ -34,60 +62,86 @@
     {
       "path": "luasrc/model/cbi/AdGuardHome/manual.lua",
       "git_mode": "100644",
-      "git_blob": "ecf072bbc785e41269b45ed7be4109149f14afad",
-      "bytes": 2585,
-      "sha256": "da02f7278a94edcbd3078203f10a7d9029db14eb69c85f0b2bbebff9ed405897"
+      "git_blob": "d7bf82e910190b857f6d3323612ca1fb4def4570",
+      "bytes": 2987,
+      "sha256": "0fa3473ce67bf0eda3e0cd51fd428cb3ea8af470005ca13a0f5075e124c9767e"
+    },
+    {
+      "path": "luasrc/model/cbi/AdGuardHome/overview.lua",
+      "git_mode": "100644",
+      "git_blob": "4ece44fd9582625bdca1f4dbb035a8a0c651b53b",
+      "bytes": 323,
+      "sha256": "c19b22347c5933c11e9cf64e95a591d32be00c46187327a2d6951e98107e6a12"
+    },
+    {
+      "path": "luasrc/model/cbi/AdGuardHome/tools.lua",
+      "git_mode": "100644",
+      "git_blob": "55a520b00026684a12ddf6a9ab09f8bf37b831ea",
+      "bytes": 4521,
+      "sha256": "f4005433efab77a9c52394edb17901ba96b534d0d52a8d2ad7da456586e5063a"
     },
     {
       "path": "luasrc/view/AdGuardHome/AdGuardHome_check.htm",
       "git_mode": "100644",
-      "git_blob": "832a1df46c2a0ea70c0749e120204b1d0973518b",
-      "bytes": 2957,
-      "sha256": "216b726f917182f30bff07a7d451ae193f3e1af5645f3fd4fdea145eb456fe61"
+      "git_blob": "251374b05f0ae2352bc6156930f265f183c1ced1",
+      "bytes": 5379,
+      "sha256": "b39f7e21f46015298f81813c83552c407f8aeb87cb293d27ff1081d40e865865"
     },
     {
       "path": "luasrc/view/AdGuardHome/AdGuardHome_chpass.htm",
       "git_mode": "100644",
-      "git_blob": "b6ff3ebb3c2c8fad370b7d9960c3d1dd78731252",
-      "bytes": 2146,
-      "sha256": "727516a0dad1bb04b616344eb9b64969d78653d8dd74a8c556c9f8d38581f42b"
+      "git_blob": "1c274fbf95cce68d6db974b7b5eb6974aff7432e",
+      "bytes": 2436,
+      "sha256": "29d735830ea73ba97b5f9b9f0f47619f7497b8238fe4024514e59c48c1a869ce"
     },
     {
       "path": "luasrc/view/AdGuardHome/AdGuardHome_status.htm",
       "git_mode": "100644",
-      "git_blob": "7e924d1195bf00b17c0b499d5beb3110457d4337",
-      "bytes": 845,
-      "sha256": "a6448f818399ab869a67fd9623fa796c22143674db2d227ae6ccb4136f4a6b76"
+      "git_blob": "b0e8bb36a9cb8a1833e2803ed7c56e6f2bd65da6",
+      "bytes": 3371,
+      "sha256": "feca477525993b9d6c7738e06df5eb5078600b02bfd18a670a88b4f21286e185"
+    },
+    {
+      "path": "luasrc/view/AdGuardHome/enable_switch.htm",
+      "git_mode": "100644",
+      "git_blob": "96ff2b4d912109a2f90d2fee80446d0b5125852c",
+      "bytes": 4431,
+      "sha256": "a51d0073b5ae4d5cd41f1f9118439c99eeedd64b7e4135e3f94f7fa743b22ffb"
+    },
+    {
+      "path": "luasrc/view/AdGuardHome/head.htm",
+      "git_mode": "100644",
+      "git_blob": "583a5ae520702f64273925a0eb3eeeeba02c6d30",
+      "bytes": 2885,
+      "sha256": "d893b70ec1fea614d37978d21cd7c66c64282ed1493081cc3fa59018eccd346c"
     },
     {
       "path": "luasrc/view/AdGuardHome/log.htm",
       "git_mode": "100644",
-      "git_blob": "11a1f787a86b3c2a13794ee2947a12ae1b65bd89",
-      "bytes": 3859,
-      "sha256": "59c859d784ff054c8b8c52db9a65b418c4d7f0e05dbace93d3881228be06d707"
+      "git_blob": "e38d801576cb4c81b37f31cb07cb59a8303f4ab5",
+      "bytes": 5830,
+      "sha256": "10e23b0dd2c6c557f620700fbe818acf11d7a683747e96ef76377c2f063241a6"
+    },
+    {
+      "path": "luasrc/view/AdGuardHome/log_empty.htm",
+      "git_mode": "100644",
+      "git_blob": "a818b741d2d275f31bad95a7e158225df78bdaef",
+      "bytes": 1389,
+      "sha256": "57df8ceb3ac140d589fbadf111446eb010d93d9d99ed3faa4c9e16148a7ef1d6"
+    },
+    {
+      "path": "luasrc/view/AdGuardHome/overview.htm",
+      "git_mode": "100644",
+      "git_blob": "a70c433368b4c2c29192db15e00281679b3df154",
+      "bytes": 8473,
+      "sha256": "24d20a3d98ae9c91b8523d7de71fd0ab70790f8ef6a931e682a0f2b6527d1803"
     },
     {
       "path": "luasrc/view/AdGuardHome/yamleditor.htm",
       "git_mode": "100644",
-      "git_blob": "639cb998888ec9571fd0e09319f37ff959a46093",
-      "bytes": 1800,
-      "sha256": "06d5bddd90f9b9606b073b53f729a13a9e845e18d78959eb71a99b5c96bc11c7"
-    },
-    {
-      "path": "po/zh-cn",
-      "git_mode": "120000",
-      "git_blob": "8d69574dddc0be327b75bd797e46591892c0a72b",
-      "bytes": 7,
-      "sha256": "99f8ad8ee53abb7f90260f8bf87a347d48395045690ef9e493e5b712fd188fe2",
-      "symlink_target": "zh_Hans",
-      "storage": "git-link-text"
-    },
-    {
-      "path": "po/zh_Hans/adguardhome.po",
-      "git_mode": "100644",
-      "git_blob": "0ace89bae49ff2462e3574c90205b2ffb9f67519",
-      "bytes": 15885,
-      "sha256": "a64c16313d017031b47492d86cbea587ebf31f97a981d46c161636da74a22e80"
+      "git_blob": "2ecdbd0a6cc88b5d57d305609fb7075253947040",
+      "bytes": 3225,
+      "sha256": "6a1e48d58292238b37052c48c92e89d697446477bedc9176b9fcbf83e5564e16"
     },
     {
       "path": "root/etc/AdGuardHome.yaml",
@@ -99,16 +153,16 @@
     {
       "path": "root/etc/config/AdGuardHome",
       "git_mode": "100644",
-      "git_blob": "6ecfde8b14b85f5eaa1e07d68b514b010b1ff5f2",
-      "bytes": 297,
-      "sha256": "c21ecf14be26e50eecbc6fe46689a125f49bd4d052ad287e5439cefcfda89934"
+      "git_blob": "63c465193480547f55c5ec44df0b5bcaa73d77de",
+      "bytes": 418,
+      "sha256": "22f728e47a4a91cabc7850745eb553cd1b08ae3ee084e14b1dbf3602658a4cb4"
     },
     {
       "path": "root/etc/init.d/AdGuardHome",
-      "git_mode": "100644",
-      "git_blob": "daf5f1f5d3c0cc94052f78e0bdedb7b3cdc89049",
-      "bytes": 19852,
-      "sha256": "b3edb799068a093899c7173ded8647102b0a6192e4aa04be7e53d8cc5d337aa7"
+      "git_mode": "100755",
+      "git_blob": "dd5ebd96ece878ea3f06bdb852d94243cabb2fec",
+      "bytes": 21498,
+      "sha256": "da28e47738f627cfb1d775a871ff4538cd33aff576c2bf9b061deb9f66668e2a"
     },
     {
       "path": "root/etc/uci-defaults/40_luci-AdGuardHome",
@@ -118,25 +172,32 @@
       "sha256": "b02d8cc8a28c83b6f2a5ec53a9f46f48dafdadd4c5f9fe53f9f5c94cb3a8bc2b"
     },
     {
+      "path": "root/usr/lib/lua/luci/i18n/adguardhome.zh-cn.lmo",
+      "git_mode": "100644",
+      "git_blob": "7c23d77a88d831deaa424698b204208fb053560d",
+      "bytes": 4568,
+      "sha256": "d82b81519bbe8bc13c39a1b8c5dcccb1254ef8d4e2ebd0c3b813e909ddb3e0e5"
+    },
+    {
       "path": "root/usr/share/AdGuardHome/AdGuardHome_template.yaml",
       "git_mode": "100644",
-      "git_blob": "612a57706faf4044bac2570c722c0138ec213774",
-      "bytes": 2821,
-      "sha256": "08534983aa86b4cdf41e18bb2ce170b3953d365bbca77e98d0025d9ce99ba363"
+      "git_blob": "6c9121edd16dfbfbaf6de8a23898291773fc4c58",
+      "bytes": 2816,
+      "sha256": "438056093dd62bfdacda4332403ee0565c90e4cfac0d1eca81c68642389b6dfe"
     },
     {
       "path": "root/usr/share/AdGuardHome/addhost.sh",
       "git_mode": "100755",
-      "git_blob": "6c6b7b7691210bbc6bd42b88668b76a8f5ee4588",
-      "bytes": 976,
-      "sha256": "3e268a269f5239a1d8a592a0c75a2c8523d61da46c100a2f9e9482683459ae2f"
+      "git_blob": "a23a2efc300ea1183d4471b94d3660ea6ec39fb6",
+      "bytes": 1173,
+      "sha256": "3fdb15f26729d43bcff93b5eadb2ffe06842f5350676105565bfc87ffec7bd99"
     },
     {
       "path": "root/usr/share/AdGuardHome/firewall.start",
       "git_mode": "100644",
-      "git_blob": "562117e52ecb52cb0e00d0d5c8c47190acc031ed",
-      "bytes": 237,
-      "sha256": "dba1698e0f997de51779bfaccaddf665d9af5d944f81017e50e6f1e879926325"
+      "git_blob": "9ad5c5a516c99754fd9392dc4409de7bdb0e1776",
+      "bytes": 257,
+      "sha256": "4ef75a25201473daa9ce6c2e8187ab374ddb1b9eb895a41caf863b6bca4a52f2"
     },
     {
       "path": "root/usr/share/AdGuardHome/getsyslog.sh",
@@ -144,13 +205,6 @@
       "git_blob": "908bdf6318b716f810e9d34cbefe14744ff59ac3",
       "bytes": 433,
       "sha256": "c836feb0bb187aef93534c2e0c9b058a562fa1f2aa41633959dad7d072093c08"
-    },
-    {
-      "path": "root/usr/share/AdGuardHome/gfw2adg.sh",
-      "git_mode": "100755",
-      "git_blob": "a3add84e8b2e45d53f912e76ef951116aa9d3287",
-      "bytes": 2367,
-      "sha256": "964ae7145910b02a1aec70a7e8854f5562a2af7539b9da98b4ce5d379d418d15"
     },
     {
       "path": "root/usr/share/AdGuardHome/links.txt",
@@ -169,16 +223,16 @@
     {
       "path": "root/usr/share/AdGuardHome/update_core.sh",
       "git_mode": "100755",
-      "git_blob": "74ba7268d56a401f7674aa6eb2d8a6b41bbe873b",
-      "bytes": 6633,
-      "sha256": "631d1d91ab5d907fcfdbb3c3329f8830df1f9586a234a4729abb5f8b8f3959b1"
+      "git_blob": "1464be6a79c5160c3caae61f73c964da0999c055",
+      "bytes": 8599,
+      "sha256": "85ac61f4d6d75580e9058dc324bb791f1d0fcac833f7da61041e769c00cc07f3"
     },
     {
       "path": "root/usr/share/AdGuardHome/waitnet.sh",
       "git_mode": "100755",
-      "git_blob": "c7745e101dbb6ffc7a6a47fdc1b78f31531fcebf",
-      "bytes": 700,
-      "sha256": "431d63a2a4a88c3925ae5da06fc0c2d7186eedac4fe9f122d0956bd4a5f1866f"
+      "git_blob": "d45518af898ba28c2d3350b836373ced7fbb1cf0",
+      "bytes": 379,
+      "sha256": "aea3eb9b604caa19dd7d497966ffc6f24637b379b94878c93c8e5f078dad7f29"
     },
     {
       "path": "root/usr/share/AdGuardHome/watchconfig.sh",
@@ -186,6 +240,13 @@
       "git_blob": "61ba09de75a5c2f87de708725ea78711e91df30f",
       "bytes": 223,
       "sha256": "9ae1fba1250ca9bd4ce57a55fce206f09a6f261bc0ca289a31b7b3b373dc0a6d"
+    },
+    {
+      "path": "root/usr/share/luci/menu.d/luci-app-adguardhome.json",
+      "git_mode": "100644",
+      "git_blob": "189428c2af5423c1d87b8f901a1170def81efee1",
+      "bytes": 966,
+      "sha256": "4b08725b765239dcc3144856bdbc5439ba652a145aeb4e05d6f971119af8c0f8"
     },
     {
       "path": "root/usr/share/rpcd/acl.d/luci-app-adguardhome.json",
