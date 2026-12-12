@@ -3,10 +3,10 @@ Subject: AdGuard Home: preserve verified stable downloads on the reviewed LuCI r
 Keep version ordering, existing mirror conffiles and candidate validation. The
 upstream controller already handles a missing update log, and the current
 updater compresses only newly downloaded cores. Use the LuCI feed dependency
-path and let luci.mk register the package once.
+path and preserve the buildroot scan marker while luci.mk registers the package.
 
 diff --git a/Makefile b/Makefile
-index a3d2ffc..e59eb12 100644
+index a3d2ffc..bfc5675 100644
 --- a/Makefile
 +++ b/Makefile
 @@ -14,7 +14,7 @@ LUCI_TITLE:=LuCI app for AdGuardHome
@@ -29,12 +29,10 @@ index a3d2ffc..e59eb12 100644
  	rm -f /tmp/luci-indexcache
  	rm -f /tmp/luci-modulecache/* 2>/dev/null
  exit 0
-@@ -74,6 +74,3 @@ exit 0
- endef
- 
+@@ -76,4 +76,3 @@ endef
  include $(TOPDIR)/feeds/luci/luci.mk
--
--# call BuildPackage - OpenWrt buildroot signature
+ 
+ # call BuildPackage - OpenWrt buildroot signature
 -$(eval $(call BuildPackage,luci-app-adguardhome))
 diff --git a/luasrc/model/cbi/AdGuardHome/base.lua b/luasrc/model/cbi/AdGuardHome/base.lua
 index 961201a..c39586b 100644

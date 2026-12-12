@@ -116,6 +116,14 @@ class AdguardSourcePreparation(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0, "unreviewed source was accepted")
                 self.assertEqual(snapshot(package), before, "rejection partially changed package")
 
+    def test_prepared_recipe_is_discoverable_by_openwrt_package_scan(self):
+        result = self.prepare()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        recipe = (self.package / "Makefile").read_text(encoding="utf-8")
+        # include/scan.mk tests the leaf Makefile before make reads luci.mk.
+        self.assertRegex(recipe, r"call (Build/DefaultTargets|BuildPackage|KernelPackage)")
+        self.assertNotRegex(recipe, r"(?m)^\s*\$\(eval \$\(call BuildPackage,")
+
     def test_incomplete_patch_rejects_without_publishing_other_program_changes(self):
         self.apply(self.package, PATCH)
         target = "root/usr/share/AdGuardHome/links.txt"
