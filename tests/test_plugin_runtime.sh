@@ -5,7 +5,6 @@ BASE_PATH="$repo_root/wrt_core"
 if [[ ${PLUGIN_FIX_MODE:-fixed} != original ]]; then
     source "$BASE_PATH/modules/plugin_compat.sh"
 fi
-fixtures="$repo_root/tests/fixtures/plugin-runtime"
 temp_base=$(cd "${TMPDIR:-/tmp}" && pwd -P)
 test_root=$(mktemp -d "$temp_base/plugin-runtime.XXXXXX")
 cleanup() {
@@ -94,7 +93,8 @@ test_openclash() {
     fi
     # The fixture is now the complete reviewed file. Only replace its OpenWrt
     # library includes; execute every production download/checksum function.
-    source <(sed '/^\. /d' "$package/root/usr/share/openclash/openclash_curl.sh")
+    sed '/^\. /d' "$package/root/usr/share/openclash/openclash_curl.sh" > "$test_root/openclash-curl.sh"
+    source "$test_root/openclash-curl.sh"
     DEFAULT_UA=test
     LOG_WARN() { :; }
     LOG_OUT() { :; }
