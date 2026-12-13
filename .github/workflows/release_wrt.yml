@@ -180,10 +180,12 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-      - name: Get Kernel Verion
+      - name: Get Kernel Version
         run: |
-          # 获取内核版本
-          echo "KVER=$(grep -oP "^kernel.*" ./firmware/*.manifest | grep -oP "[4-6]\.[0-9]{1,3}\.[0-9]{1,3}")" >> $GITHUB_ENV
+          kernel=$(grep -hE '^kernel[[:space:]]' ./firmware/*.manifest |
+            grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | sort -u)
+          [[ "$kernel" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Expected one kernel version in manifests" >&2; exit 1; }
+          echo "KVER=$kernel" >> "$GITHUB_ENV"
 
       - name: Delete Old Cache
         if: ${{ !inputs.skip_cleanup }}
@@ -266,15 +268,60 @@ jobs:
 
       - name: Prepare Release Body
         if: success()
+        env:
+          MODEL: ${{ inputs.model }}
         run: |
-          PLUGINS=$(grep -h -oP "luci-app(-[a-zA-Z0-9]{1,}){1,}" ./firmware/*.manifest 2>/dev/null \
+          case "${MODEL##*_}" in
+            immwrt) distribution=ImmortalWrt ;;
+            libwrt) distribution=LiBwrt ;;
+            *) echo "Unknown firmware distribution: $MODEL" >&2; exit 1 ;;
+          esac
+
+          devices=""
+          kernel="$KVER"
+          case "${MODEL%_*}" in
+            aliyun_ap8220) device="阿里云 AP8220" ;;
+            cmcc_rax3000m) device="中国移动 RAX3000M" ;;
+            gemtek_w1701k) device="Gemtek W1701K" ;;
+            jdcloud_ax6000) device="京东云 AX6000（百里）" ;;
+            jdcloud_ipq60xx)
+              device="京东云 AX6600"
+              devices="京东云雅典娜（RE-CS-02）、亚瑟（RE-SS-01）、太乙（RE-CS-07）、红米 AX5 京东云版"
+              ;;
+            link_nn6000v2) device="Link NN6000v2" ;;
+            linksys_mx4x00) device="Linksys MX4200 v1/v2、MX4300" ;;
+            n1)
+              device="斐讯 N1"
+              # Packit supplies its own kernel for the bootable N1 image.
+              images=("${PACKAGED_OUTPUTPATH:?}"/*.img.gz)
+              if [[ ${#images[@]} != 1 || ! -f "${images[0]}" || ! ${images[0]##*/} =~ _k([0-9]+\.[0-9]+\.[0-9]+) ]]; then
+                echo "Expected one Packit image with a kernel version" >&2
+                exit 1
+              fi
+              kernel="${BASH_REMATCH[1]}"
+              ;;
+            qihoo_360v6) device="奇虎 360 V6" ;;
+            redmi_ax5) device="红米 AX5" ;;
+            redmi_ax6) device="红米 AX6" ;;
+            supergateway_s20m) device="Supergateway S20M" ;;
+            x64) device="x86-64" ;;
+            zn_m2) device="兆能 M2" ;;
+            *) echo "Unknown device: $MODEL" >&2; exit 1 ;;
+          esac
+          day=${BUILD_DATE%%_*}
+          echo "RELEASE_TITLE=$device · $distribution · 内核 $kernel · 20${day//./-}" >> "$GITHUB_ENV"
+
+          PLUGINS=$(grep -h -oE "luci-app(-[a-zA-Z0-9]+)+" ./firmware/*.manifest 2>/dev/null \
             | sort -u \
             | paste - - - \
             | awk '{printf "%-28s %-28s %-28s\n",$1,$2,$3}')
 
           cat > release_body.txt <<EOF
-          **This is 🚀 Cloud Build OpenWrt Firmware for ${{ inputs.model }}**
-            - 📦 Kernel: ${{ env.KVER }}
+          **This is 🚀 Cloud Build OpenWrt Firmware for $MODEL**
+
+          适用机型：${devices:-$device}
+
+            - 📦 Kernel: $kernel
             - 🔧 LAN IP: 10.0.0.1
             - 📶 WIFI Password: 12345678
 
@@ -287,6 +334,7 @@ jobs:
       - name: Release Firmware
         uses: softprops/action-gh-release@v3.0.1
         with:
+          name: ${{ env.RELEASE_TITLE }}
           tag_name: ${{ inputs.model }}_${{ env.BUILD_DATE }}
           target_commitish: ${{ github.sha }}
           files: |

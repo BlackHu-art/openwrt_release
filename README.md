@@ -64,6 +64,8 @@ REMOVE_CONFIG_FRAGMENTS=proxy ./build.sh x64_immwrt config_preview
 
 GitHub Actions 的手动构建也提供 `add_fragments` 与 `remove_fragments` 输入项，语义与上述环境变量一致。
 
+`Build WRT` 将固件保存到该次运行的 Artifacts。要在 Releases 页面发布固件和配套内核模块，单个配置选择 `Release WRT`，全部配置选择 `Release Wrt - All Models`。发布标题显示机型、固件分支、内核版本和北京时间的构建日期。
+
 编译完成后，脚本会从 `<BUILD_DIR>/bin/targets/` 收集固件文件到仓库根目录的 `firmware/`。每次完整构建前会清理旧的目标固件文件，`firmware/Packages.manifest` 会被移除。
 
 ## 验证
