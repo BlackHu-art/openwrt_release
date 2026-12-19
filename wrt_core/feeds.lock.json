@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "reviewed_at": "2026-11-21",
+  "reviewed_at": "2026-12-19",
   "review_note": "Immutable core and feed inputs; no rolling fallback. See docs/feed-source-lock.md for compatibility evidence and update procedure.",
   "cores": [
     {
@@ -21,34 +21,34 @@
     },
     {
       "url": "https://github.com/LiBwrt/openwrt-6.x.git",
-      "commit": "000a4e74b17edfdc296f9eaa674344fc0adaaf95",
+      "commit": "0baf5dbda5951e2b907e8245492ff1e15cfd7bb1",
       "branch": "25.12-nss",
       "feed_set": "openwrt-25.12",
-      "provenance": "https://github.com/LiBwrt/openwrt-6.x/commit/000a4e74b17edfdc296f9eaa674344fc0adaaf95",
+      "provenance": "https://github.com/LiBwrt/openwrt-6.x/commit/0baf5dbda5951e2b907e8245492ff1e15cfd7bb1",
       "reason": "Retain upstream maintenance feed branches and NSS sources."
     },
     {
       "url": "https://github.com/immortalwrt/immortalwrt.git",
-      "commit": "6003f6b8c3278a27712f4fdaaa8d1e5faa2b1f54",
+      "commit": "78eb1c4aeb24ef3f48676a682255beb7fa31bc8b",
       "branch": "master",
       "feed_set": "master",
-      "provenance": "https://github.com/immortalwrt/immortalwrt/commit/6003f6b8c3278a27712f4fdaaa8d1e5faa2b1f54",
+      "provenance": "https://github.com/immortalwrt/immortalwrt/commit/78eb1c4aeb24ef3f48676a682255beb7fa31bc8b",
       "reason": "Core contains Rust helpers and cargo-vendor download methods used by current packages master."
     },
     {
       "url": "https://github.com/ZqinKing/immortalwrt.git",
-      "commit": "796897b5417537c0b10ee9ec31166ac5901bc33b",
+      "commit": "f3c2e62e436b999aa1b732199fabd4eeffd8dca6",
       "branch": "w1701k",
       "feed_set": "master",
-      "provenance": "https://github.com/ZqinKing/immortalwrt/commit/796897b5417537c0b10ee9ec31166ac5901bc33b",
+      "provenance": "https://github.com/ZqinKing/immortalwrt/commit/f3c2e62e436b999aa1b732199fabd4eeffd8dca6",
       "reason": "Core contains Rust helpers and cargo-vendor download methods used by current packages master."
     },
     {
       "url": "https://github.com/padavanonly/immortalwrt-mt798x-6.6.git",
-      "commit": "ec9ef10efc65da1e6d1de4e2c043c0e13d08eed8",
+      "commit": "c377f2a9263b499a6656a290481e19a9824629ea",
       "branch": "openwrt-24.10-6.6",
       "feed_set": "openwrt-24.10",
-      "provenance": "https://github.com/padavanonly/immortalwrt-mt798x-6.6/commit/ec9ef10efc65da1e6d1de4e2c043c0e13d08eed8",
+      "provenance": "https://github.com/padavanonly/immortalwrt-mt798x-6.6/commit/c377f2a9263b499a6656a290481e19a9824629ea",
       "reason": "Retain upstream openwrt-24.10 feed branches; no video feed in upstream configuration."
     }
   ],
@@ -103,15 +103,15 @@
     "master": {
       "packages": {
         "url": "https://github.com/immortalwrt/packages.git",
-        "commit": "decf94639ffd6ddd26591c190b547c6b7eea150b",
+        "commit": "1b1c520da8b5249c6c902e42bf6685c21c5e4d55",
         "branch": "master",
-        "provenance": "https://github.com/immortalwrt/packages/commit/decf94639ffd6ddd26591c190b547c6b7eea150b"
+        "provenance": "https://github.com/immortalwrt/packages/commit/1b1c520da8b5249c6c902e42bf6685c21c5e4d55"
       },
       "luci": {
         "url": "https://github.com/immortalwrt/luci.git",
-        "commit": "8724b54de3a760294aedeb10a29ffba7e44cca2f",
+        "commit": "5ee584a3bab1e8766c1adc9e0aae260ee766584d",
         "branch": "master",
-        "provenance": "https://github.com/immortalwrt/luci/commit/8724b54de3a760294aedeb10a29ffba7e44cca2f"
+        "provenance": "https://github.com/immortalwrt/luci/commit/5ee584a3bab1e8766c1adc9e0aae260ee766584d"
       },
       "routing": {
         "url": "https://github.com/openwrt/routing.git",
@@ -127,9 +127,9 @@
       },
       "video": {
         "url": "https://github.com/openwrt/video.git",
-        "commit": "6a3b5fd6e963f41caa73ef4f691e156d467e2894",
+        "commit": "55ed35b106afe87ce287fc5362509460d395a80f",
         "branch": "master",
-        "provenance": "https://github.com/openwrt/video/commit/6a3b5fd6e963f41caa73ef4f691e156d467e2894"
+        "provenance": "https://github.com/openwrt/video/commit/55ed35b106afe87ce287fc5362509460d395a80f"
       },
       "openwrt_bandix": {
         "url": "https://github.com/timsaya/openwrt-bandix.git",
@@ -149,21 +149,21 @@
     "openwrt-25.12": {
       "packages": {
         "url": "https://github.com/immortalwrt/packages.git",
-        "commit": "fa25995d74a720c1c98bf6265d3dd8b4eb620d1f",
+        "commit": "8d87bed9f6714dfdafe807aedf63f0a35e36b8cc",
         "branch": "openwrt-25.12",
-        "provenance": "https://github.com/immortalwrt/packages/commit/fa25995d74a720c1c98bf6265d3dd8b4eb620d1f"
+        "provenance": "https://github.com/immortalwrt/packages/commit/8d87bed9f6714dfdafe807aedf63f0a35e36b8cc"
       },
       "luci": {
         "url": "https://github.com/immortalwrt/luci.git",
-        "commit": "476b5257e3aa8274a727d648ba06c4ed284c159b",
+        "commit": "f3a8385c9ed93ded6a6ed61ee481a08d6864dc99",
         "branch": "openwrt-25.12",
-        "provenance": "https://github.com/immortalwrt/luci/commit/476b5257e3aa8274a727d648ba06c4ed284c159b"
+        "provenance": "https://github.com/immortalwrt/luci/commit/f3a8385c9ed93ded6a6ed61ee481a08d6864dc99"
       },
       "routing": {
         "url": "https://github.com/openwrt/routing.git",
-        "commit": "625f9d8446807708bab4eef26cdc44692164818a",
+        "commit": "bfe1c696846e6c5bf69df97d155f639879cf9729",
         "branch": "openwrt-25.12",
-        "provenance": "https://github.com/openwrt/routing/commit/625f9d8446807708bab4eef26cdc44692164818a"
+        "provenance": "https://github.com/openwrt/routing/commit/bfe1c696846e6c5bf69df97d155f639879cf9729"
       },
       "telephony": {
         "url": "https://github.com/openwrt/telephony.git",
@@ -207,21 +207,21 @@
     "openwrt-24.10": {
       "packages": {
         "url": "https://github.com/immortalwrt/packages.git",
-        "commit": "171d5f9203379f77693807d7283515a873f95df9",
+        "commit": "e05f5b7af7951c3ec5013a921f22c93b9c8f27f0",
         "branch": "openwrt-24.10",
-        "provenance": "https://github.com/immortalwrt/packages/commit/171d5f9203379f77693807d7283515a873f95df9"
+        "provenance": "https://github.com/immortalwrt/packages/commit/e05f5b7af7951c3ec5013a921f22c93b9c8f27f0"
       },
       "luci": {
         "url": "https://github.com/immortalwrt/luci.git",
-        "commit": "cc142cd196d425d9f14f9c18f072913730b642ce",
+        "commit": "fc5bc1c208cbdc6c32a796abc4963a2bddc10ca9",
         "branch": "openwrt-24.10",
-        "provenance": "https://github.com/immortalwrt/luci/commit/cc142cd196d425d9f14f9c18f072913730b642ce"
+        "provenance": "https://github.com/immortalwrt/luci/commit/fc5bc1c208cbdc6c32a796abc4963a2bddc10ca9"
       },
       "routing": {
         "url": "https://github.com/openwrt/routing.git",
-        "commit": "00619bc7bc60d8b67ecc490121e45298b122cd6e",
+        "commit": "6310a34d521da859ad577ab734afef85304c25d8",
         "branch": "openwrt-24.10",
-        "provenance": "https://github.com/openwrt/routing/commit/00619bc7bc60d8b67ecc490121e45298b122cd6e"
+        "provenance": "https://github.com/openwrt/routing/commit/6310a34d521da859ad577ab734afef85304c25d8"
       },
       "telephony": {
         "url": "https://github.com/openwrt/telephony.git",

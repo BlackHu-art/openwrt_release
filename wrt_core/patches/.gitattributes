@@ -24,3 +24,9 @@ openclash-group-rename.patch text eol=lf whitespace=-blank-at-eol,-space-before-
 openclash-etag-lock.patch text eol=lf whitespace=-blank-at-eol,-space-before-tab
 openclash-cache-after-stop.patch text eol=lf whitespace=-blank-at-eol,-space-before-tab
 openclash-dns-rule-compat.patch text eol=lf whitespace=-blank-at-eol,-space-before-tab
+openclash-tun-route.patch text eol=lf whitespace=-blank-at-eol,-space-before-tab
+openclash-overwrite-dollars.patch text eol=lf whitespace=-blank-at-eol,-space-before-tab
+openclash-dns-restore.patch text eol=lf whitespace=-blank-at-eol,-space-before-tab
+openclash-dashboard-index.patch text eol=lf whitespace=-blank-at-eol,-space-before-tab
+openclash-cron-defaults.patch text eol=lf whitespace=-blank-at-eol,-space-before-tab
+sing-box-*.patch text eol=lf whitespace=-blank-at-eol,-space-before-tab

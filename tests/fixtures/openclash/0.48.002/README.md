@@ -3,8 +3,8 @@
 The original nine complete, byte-identical files came from
 [kenzok8/small-package 549bdea5056436c9c2f9b8ad6eb9297318bbd6a1](https://github.com/kenzok8/small-package/tree/549bdea5056436c9c2f9b8ad6eb9297318bbd6a1/luci-app-openclash).
 The package Makefile identifies version `0.48.002`.
-The five subscription/ETag/group-update fixtures and the history helper were
-added from the mirror snapshot below. All fifteen files were checked against mirror commit
+The additional fixtures cover subscriptions, ETags, group updates, history and
+the watchdog. All sixteen files were checked against mirror commit
 [`3d5609257639ed76aaacdeffe242343d51265fea`](https://github.com/kenzok8/small-package/tree/3d5609257639ed76aaacdeffe242343d51265fea/luci-app-openclash)
 and official [`e553e82e01c697aefbe1555261a503f425e00ccd`](https://github.com/vernesong/OpenClash/tree/e553e82e01c697aefbe1555261a503f425e00ccd/luci-app-openclash).
 
@@ -23,6 +23,7 @@ and official [`e553e82e01c697aefbe1555261a503f425e00ccd`](https://github.com/ver
 | `openclash_curl.sh` | `root/usr/share/openclash/openclash_curl.sh` | `0d2a371bc2389d833bc81cdafdf075e5d70f0648` |
 | `openclash_etag.sh` | `root/usr/share/openclash/openclash_etag.sh` | `9a5313dccf8603fa0dc82737d08941604574c3f3` |
 | `openclash_history_get.sh` | `root/usr/share/openclash/openclash_history_get.sh` | `a6f84146c67dcd97ac8df1086ebbba034edd13ee` |
+| `openclash_watchdog.sh` | `root/usr/share/openclash/openclash_watchdog.sh` | `0557297415b5e43e2da84d2b5c98493504476b57` |
 | `uci.rb` | `root/usr/share/openclash/uci.rb` | `726b0ea480762404aa9a15903fcce5bc1e2801ed` |
 | `proxy-groups-config.lua` | `luasrc/model/cbi/openclash/proxy-groups-config.lua` | `ee986b054aeedc999584e37d824289485bb9f872` |
 
@@ -71,3 +72,16 @@ backport donors are recorded in
 isolated process and OpenWrt service boundaries. It checks that the cache is
 copied under the running configuration's name after core exit. It also runs
 the real Ruby generator to check custom DNS list and fake-IP whitelist handling.
+
+The same suite covers five December backports together with `test_openclash_filename.py`.
+The watchdog checks for the actual IPv4 TUN route even when throw routes remain
+([4cf0b328](https://github.com/vernesong/OpenClash/commit/4cf0b3281284d548a1d5a5a18ae15e0e2dc2554a)).
+The check is restricted to IPv4 TUN/mix modes because IPv4 TPROXY can use
+`dev lo` while IPv6 uses TUN. DNS fallback probes the restored dnsmasq service
+and skips disabled ports ([6d89d141](https://github.com/vernesong/OpenClash/commit/6d89d14164d5daaadb1cb2a5cc98bbf8e67cd0ca)).
+Overwrite keeps literal `$$` pairs ([d6469397](https://github.com/vernesong/OpenClash/commit/d646939708769bb9a8008a208fc4e63550eb0ab1)).
+Missing cron options use defaults without replacing explicit zeroes or adding
+duplicate jobs ([a5624cb0](https://github.com/vernesong/OpenClash/commit/a5624cb079a9adce058555fe626f7bb318c93d39)).
+LuCI counts only panels with a nonempty index file and protects the last
+working dashboard ([31e4bd90](https://github.com/vernesong/OpenClash/commit/31e4bd908376640ab60a5f284cb08bbe7b66dca4)).
+The build keeps the existing deletion rules and skips automatic directory cleanup.

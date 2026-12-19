@@ -511,5 +511,23 @@
     "git_blob": "0da0dd3a490e9c2510bc5ef7d60fd67fe4d5e546",
     "sha256": "0987f5dfd1f26e4505f1cd0796de32f19d1e88ef5237c71a15b9a5e71f4239c2",
     "license": "GPL-2.0 (recipe header)"
+  },
+  {
+    "repository": "https://github.com/immortalwrt/packages",
+    "commit": "1b1c520da8b5249c6c902e42bf6685c21c5e4d55",
+    "path": "sound/squeezelite/Makefile",
+    "fixture": "variants/1b1c520d/packages/sound/squeezelite/Makefile",
+    "git_blob": "4f85428769d6233e0bce2c5c1f5a81b51fe0c11e",
+    "sha256": "b1a649bb868e9d2962500dba8757dd9c4ca5ee11fcfd850a6bc62bfc07f1ab5e",
+    "license": "GPL-2.0 (recipe header)"
+  },
+  {
+    "repository": "https://github.com/immortalwrt/packages",
+    "commit": "1b1c520da8b5249c6c902e42bf6685c21c5e4d55",
+    "path": "utils/gnupg2/Makefile",
+    "fixture": "variants/1b1c520d/packages/utils/gnupg2/Makefile",
+    "git_blob": "6c0aebe7ac269d39fd527012d0eaff97f2ebf098",
+    "sha256": "eef7246ee15935ab3ac4ab97fe6d211acd268159eaaf270588cebfb6181d1b1f",
+    "license": "GPL-2.0 (recipe header)"
   }
 ]

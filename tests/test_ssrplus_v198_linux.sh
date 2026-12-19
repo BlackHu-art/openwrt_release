@@ -7,7 +7,7 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 [[ $EUID == 0 ]] || fail 'run with sudo unshare -n'
 [[ $(readlink /proc/self/ns/net) != "$(readlink /proc/1/ns/net)" ]] ||
     fail 'refusing firewall operations outside a separate network namespace'
-for tool in nft ip dnsmasq python3; do command -v "$tool" >/dev/null || fail "missing $tool"; done
+for tool in nft ip dnsmasq python3 busybox; do command -v "$tool" >/dev/null || fail "missing $tool"; done
 temporary=$(mktemp -d)
 trap 'rm -rf -- "$temporary"' EXIT
 python3 tests/prepare_ssrplus_candidate.py --output "$temporary/package"
@@ -47,6 +47,31 @@ for RUNMODE in gfw router all; do
     done
 done
 echo 'Current fw876 IPv6 rules: 9 modes accepted; policy routes cleaned; fw4 retained: PASS'
+
+# Exercise the actual updater with both optional fw4 sets in this namespace.
+mkdir -p "$temporary/fixture/etc/init.d"
+echo 'check_run_environment() { USE_TABLES=nftables; }' > "$temporary/fixture/etc/init.d/shadowsocksr"
+reload_routes() {
+    IPKG_INSTROOT="$temporary/fixture" SKIP_INET=0 busybox ash \
+        "$temporary/package/root/usr/share/shadowsocksr/chinaipset.sh" "$temporary/list"
+}
+nft 'add table inet ss_spec'
+nft 'add table ip ss_spec_mangle'
+for table in 'inet ss_spec' 'ip ss_spec_mangle'; do
+    nft "add set $table china { type ipv4_addr; flags interval; elements = { 192.0.2.0/24 }; }"
+done
+echo '198.51.100.0/24' > "$temporary/list"
+reload_routes
+echo '# no new entries' > "$temporary/list"
+reload_routes
+for table in 'inet ss_spec' 'ip ss_spec_mangle'; do
+    nft "list set $table china" > "$temporary/set"
+    grep -Fq '198.51.100.0/24' "$temporary/set"
+    if grep -Fq '192.0.2.0/24' "$temporary/set"; then fail 'stale route survived replacement'; fi
+done
+nft delete table inet ss_spec
+nft delete table ip ss_spec_mangle
+echo 'Current fw876 route updates: replaced both nft sets, empty list preserved active entries: PASS'
 
 # Generate the upstream router-mode DNS fragment through the full init program.
 # Router-facing UCI, executable lookup and launches are isolated by the same

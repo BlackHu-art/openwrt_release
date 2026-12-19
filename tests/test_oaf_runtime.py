@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Execute reviewed OAF build-copy C functions against kernel boundary doubles."""
+import hashlib
 import importlib.util
 import os
 from pathlib import Path
@@ -67,6 +68,20 @@ def nonlinear_wrapper(source, name):
             "\n*output = flow; return malloc_data ? 77 : 78;\n}\n")
 
 
+def recording_wrapper(source, hook):
+    """Run the guard blocks as compiled, with counters at the recording API."""
+    body = function(source, "fwx_hook_" + hook + "_handle")
+    url = body.index("update_url_visiting_info(client, &flow);")
+    start = body.rindex("if (", 0, url)
+    block = body[start:closing_brace(body, body.index("{", start)) + 1]
+    if hook == "bypass":
+        app = body.index("af_update_active_app_list(client, &flow);")
+        block += "\n" + body[body.rindex("if (", 0, app):body.index("if (match_app_filter_rule", app)]
+        block = "af_conn_t entry = {ignore}, *conn = &entry;\n" + block
+    return ("static void record_" + hook + "(int g_record_enable, int is_record_whitelist, int ignore) {\n"
+            "(void)ignore;\n" + block + "\n}\n")
+
+
 class BuildCopyTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="oaf-runtime-")
@@ -92,6 +107,37 @@ class BuildCopyTests(unittest.TestCase):
         self.assertFalse(self.prepare()["changed"])
         self.assertEqual(snapshot(self.root), prepared)
         self.assertEqual({relative: (RAW / relative).read_bytes() for relative in INPUTS}, raw)
+
+    def test_only_three_record_guards_change_and_previous_complete_pair_upgrades(self):
+        self.prepare()
+        prepared = snapshot(self.root)
+        kernel = self.root / INPUTS[0]
+        old = prepared[INPUTS[0]]
+        for condition, count in ((b"!is_record_whitelist", 2), (b"!conn->ignore && !is_record_whitelist", 1)):
+            guard = b"if (g_record_enable && " + condition + b")"
+            self.assertEqual(old.count(guard), count)
+            old = old.replace(guard, b"if (" + condition + b")")
+        # Removing just those gates must reproduce the prior reviewed kernel
+        # byte for byte, including the independent filtering decisions.
+        self.assertEqual(hashlib.sha256(old).hexdigest(),
+                         "5dc233d63960dbd94735cb46cb24f5a02423cb777a3eb441acc302758ef0e34e")
+        kernel.write_bytes(old)
+        before = snapshot(self.root)
+        result = self.module.prepare(self.root / "oaf", self.root / "open-app-filter", check_only=True)
+        self.assertTrue(result["needs_update"])
+        self.assertEqual(snapshot(self.root), before)
+        self.assertTrue(self.prepare()["changed"])
+        self.assertEqual(snapshot(self.root), prepared)
+
+    def test_partial_record_update_rejected_before_writes(self):
+        self.prepare()
+        kernel = self.root / INPUTS[0]
+        kernel.write_bytes(kernel.read_bytes().replace(
+            b"if (g_record_enable && !is_record_whitelist)", b"if (!is_record_whitelist)", 1))
+        before = snapshot(self.root)
+        with self.assertRaisesRegex(ValueError, "drift|partial"):
+            self.prepare()
+        self.assertEqual(snapshot(self.root), before)
 
     def test_check_only_validates_both_states_without_writing(self):
         self.assertIsNotNone(self.module, "OAF runtime build-copy preparer is missing")
@@ -230,6 +276,7 @@ class RuntimeCFunctions(unittest.TestCase):
         selected = "\n".join((limit, function(source, "read_skb"), function(source, "dpi_http_proto"),
                                lock_path, nonlinear_wrapper(source, "fwx_hook_bypass_handle"),
                                nonlinear_wrapper(source, "fwx_hook_gateway_handle"),
+                               recording_wrapper(source, "bypass"), recording_wrapper(source, "gateway"),
                                function(backend, "update_lan_ip")))
         harness = HARNESS.read_text(encoding="utf-8").replace("/* PRODUCTION_FUNCTIONS */", selected)
         cfile = cls.root / "harness.c"
@@ -256,6 +303,9 @@ class RuntimeCFunctions(unittest.TestCase):
 
     def test_both_nonlinear_paths_bound_copy_and_dpi_length(self):
         self.check_case("nonlinear")
+
+    def test_recording_requires_enabled_and_nonwhitelisted_client_on_both_paths(self):
+        self.check_case("recording")
 
     def test_http_short_final_lines_and_null_data_are_safe(self):
         self.check_case("http-short")

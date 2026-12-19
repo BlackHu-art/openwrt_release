@@ -292,12 +292,12 @@ install_custom_feed() {
 
     while [[ "$core_url" == */ ]]; do core_url=${core_url%/}; done
     if [[ ${core_url%.git} == https://github.com/ZqinKing/immortalwrt &&
-          ${COMMIT_HASH:-} == 796897b5417537c0b10ee9ec31166ac5901bc33b ]]; then
+          ${COMMIT_HASH:-} == f3c2e62e436b999aa1b732199fabd4eeffd8dca6 ]]; then
         airoha_npu_required=1
         required_feed_dirs+=(luci-app-airoha-npu)
     fi
     if [[ ${core_url%.git} == https://github.com/padavanonly/immortalwrt-mt798x-6.6 &&
-          ${COMMIT_HASH:-} == ec9ef10efc65da1e6d1de4e2c043c0e13d08eed8 ]]; then
+          ${COMMIT_HASH:-} == c377f2a9263b499a6656a290481e19a9824629ea ]]; then
         netcontrol_required=1
         required_feed_dirs+=(luci-app-netcontrol)
     fi

@@ -328,6 +328,56 @@ class KconfigCompatibility(unittest.TestCase):
                     self.prepare()
                 self.assertEqual(before, self.snapshot())
 
+    def stage_upstream_fixes(self):
+        stage_fwknop(self.build)
+        shutil.copytree(FIXTURE / "variants/1b1c520d/packages", self.build / "feeds/packages",
+                        dirs_exist_ok=True)
+
+    def test_upstream_fixes_remain_byte_identical_and_respect_parent_selection(self):
+        self.stage_upstream_fixes()
+        paths = [self.build / package / "Makefile" for package in (SQUEEZE, GNUPG2)]
+        before = [(p.read_bytes(), p.stat().st_mtime_ns) for p in paths]
+        for _ in range(2):
+            self.prepare()
+            self.assertEqual(before, [(p.read_bytes(), p.stat().st_mtime_ns) for p in paths])
+        generate(self.build, "squeeze")
+        for parent in ("n", "m", "y"):
+            for enabled in ("n", "y"):
+                with self.subTest(parent=parent, enabled=enabled):
+                    values = evaluate(self.build, {"PACKAGE_squeezelite-custom": parent,
+                        "SQUEEZELITE_WMA_ALAC": enabled, "BUILD_PATENTED": "y",
+                        "PACKAGE_video-support": "y", "FFMPEG_LIBX264": "y"})
+                    self.assertEqual(values.get("PACKAGE_squeezelite-custom", "n"), parent)
+                    self.assertEqual(values.get("SQUEEZELITE_WMA_ALAC", "n"), enabled if parent != "n" else "n")
+                    for library in ("libffmpeg", "libx264"):
+                        self.assertEqual(values.get("PACKAGE_" + library, "n"), parent if enabled == "y" else "n")
+                    self.assertEqual(values.get("PACKAGE_libffmpeg-mini", "n"), "n")
+        generate(self.build, "fwknop")
+        for parent in ("n", "m", "y"):
+            with self.subTest(fwknop=parent):
+                values = evaluate(self.build, {"PACKAGE_luci-app-fwknopd": parent, "FWKNOPD_GPG": "y"})
+                for package in ("fwknopd", "gnupg2-utils", "gnupg2"):
+                    self.assertEqual(values.get("PACKAGE_" + package, "n"), parent)
+
+    def test_upstream_corrected_recipes_reject_legacy_transformations_before_writing(self):
+        self.stage_upstream_fixes()
+        for package, edits in (
+                (SQUEEZE, [(b'\tif PACKAGE_squeezelite-custom\n', b'\tmenu "Squeezelite custom options"\n'),
+                           (b'\tendif\n', b'\tendmenu\n')]),
+                (GNUPG2, [(b'DEPENDS:=+gnupg2 +libcurl', b'DEPENDS:=gnupg2 +libcurl')])):
+            with self.subTest(package=package):
+                path = self.build / package / "Makefile"
+                original = data = path.read_bytes()
+                for old, new in edits:
+                    self.assertEqual(data.count(old), 1)
+                    data = data.replace(old, new)
+                path.write_bytes(data)
+                before = self.snapshot()
+                with self.assertRaisesRegex(ValueError, "unreviewed Kconfig feed input: " + package):
+                    self.prepare()
+                self.assertEqual(before, self.snapshot())
+                path.write_bytes(original)
+
     def test_real_fwknop_luci_gnupg2_metadata_reproduces_original_cycle(self):
         stage_fwknop(self.build)
         generate(self.build, "fwknop")

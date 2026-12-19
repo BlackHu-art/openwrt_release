@@ -88,7 +88,7 @@ echo "custom feed selected plugins: PASS"
 # W1701K must require the pinned NPU package, while unrelated targets must not
 # depend on that donor being available.
 REPO_URL=https://github.com/ZqinKing/immortalwrt.git
-COMMIT_HASH=796897b5417537c0b10ee9ec31166ac5901bc33b
+COMMIT_HASH=f3c2e62e436b999aa1b732199fabd4eeffd8dca6
 if install_custom_feed; then
     echo 'FAIL: W1701K accepted a missing NPU package' >&2
     exit 1

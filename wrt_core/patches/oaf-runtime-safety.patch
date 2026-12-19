@@ -112,6 +112,20 @@ diff --git a/oaf/src/fwx_main.c b/oaf/src/fwx_main.c
  			flow.l4_data = read_skb(skb, flow.l4_data - skb->data, flow.l4_len);
  			if (!flow.l4_data)
  				return NF_ACCEPT;
+@@ -2294,5 +2291,5 @@ u_int32_t fwx_hook_bypass_handle(struct sk_buff *skb, struct net_device *dev)
+ 		dpi_main(&flow);
+ 		conn->client_hello = flow.client_hello;
+-		if (!is_record_whitelist) {
++		if (g_record_enable && !is_record_whitelist) {
+ 			update_url_visiting_info(client, &flow);
+ 			af_update_active_host_list(client, &flow);
+@@ -2315,5 +2312,5 @@ u_int32_t fwx_hook_bypass_handle(struct sk_buff *skb, struct net_device *dev)
+ 	 		}
+ 			conn->state = AF_CONN_DPI_FINISHED;
+-			if (!conn->ignore && !is_record_whitelist)
++			if (g_record_enable && !conn->ignore && !is_record_whitelist)
+ 				af_update_active_app_list(client, &flow);
+ 			if (match_app_filter_rule(flow.app_id, client)) {
 @@ -2475,8 +2472,10 @@ u_int32_t fwx_hook_gateway_handle(struct sk_buff *skb, struct net_device *dev)
  	if (total_packets > MAX_DPI_PKT_NUM)
  		return NF_ACCEPT;
@@ -124,6 +138,13 @@ diff --git a/oaf/src/fwx_main.c b/oaf/src/fwx_main.c
  		flow.l4_data = read_skb(skb, flow.l4_data - skb->data, flow.l4_len);
  		if (!flow.l4_data)
  			return NF_ACCEPT;
+@@ -2485,5 +2484,5 @@ u_int32_t fwx_hook_gateway_handle(struct sk_buff *skb, struct net_device *dev)
+ 	dpi_main(&flow);
+ 
+-	if (!is_record_whitelist) {
++	if (g_record_enable && !is_record_whitelist) {
+ 		update_url_visiting_info(client, &flow);
+ 	}
 diff --git a/open-app-filter/src/main.c b/open-app-filter/src/main.c
 --- a/open-app-filter/src/main.c
 +++ b/open-app-filter/src/main.c

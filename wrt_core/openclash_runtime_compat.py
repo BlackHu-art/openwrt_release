@@ -23,6 +23,11 @@ PATCHES = (
     "openclash-etag-lock.patch",
     "openclash-cache-after-stop.patch",
     "openclash-dns-rule-compat.patch",
+    "openclash-tun-route.patch",
+    "openclash-overwrite-dollars.patch",
+    "openclash-dns-restore.patch",
+    "openclash-dashboard-index.patch",
+    "openclash-cron-defaults.patch",
 )
 
 

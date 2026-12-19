@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Execute the reviewed OpenClash shutdown and DNS backports offline."""
+"""Exercise the stable OpenClash service, watchdog and YAML backports offline."""
 import json
 import os
 from pathlib import Path
@@ -17,6 +17,7 @@ from test_openclash_tun_stack import BASH, RUBY, shell_function
 CORE = ROOT / "wrt_core"
 HISTORY = SOURCES["openclash_history_get.sh"]
 INIT = SOURCES["openclash.init"]
+WATCHDOG = SOURCES["openclash_watchdog.sh"]
 ACTIVE = "./etc/openclash/运行 配置.yaml"
 SELECTED = "./etc/openclash/config/另一 配置.yaml"
 
@@ -244,41 +245,147 @@ class OpenClashRepairs(unittest.TestCase):
         kept = ["geosite:geolocation-non-cn", "rule-set:test-no-cn", "rule-set:non-cn-domain", "rule-set:global"]
         self.assertEqual(self.generate_filters(excluded + kept, cn=True), kept)
 
-    def test_prepare_rejects_drifted_or_missing_history_helper_before_writing(self):
-        for missing in (False, True):
-            with self.subTest(missing=missing):
-                package = self.directory / str(missing)
-                make_package(package)
-                target = package / HISTORY
-                if missing:
-                    target.unlink()
-                else:
-                    target.write_bytes(target.read_bytes() + b"\n# unknown source drift\n")
-                before = self.snapshot(package)
-                result = self.prepare(package)
-                self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
-                self.assertIn(HISTORY, result.stderr)
-                self.assertEqual(self.snapshot(package), before)
+    def test_dns_fallback_checks_restarted_service_and_respects_disabled_port(self):
+        init = (self.package / INIT).read_text(encoding="utf-8")
+        revert = shell_function(init, "revert_dnsmasq").replace("/etc/init.d/dnsmasq", "dnsmasq")
+        revert = revert.replace("/usr/share/openclash/openclash_get_network.lua", "network_dns")
+        revert = revert.replace("/tmp/", "./tmp/")
+        platform = r'''
+DNSMASQ_CONF_DIR=./tmp
+uci_get_config() { echo 0; }
+uci() {
+   case "$3" in
+      *.port) echo "$PORT";;
+      *.resolvfile) echo "./resolv.conf";;
+   esac
+}
+dnsmasq() { echo "$1" >> events; }
+nslookup() { echo "$2" >> events; return "$STATUS"; }
+network_dns() { [ "$1" = dns ] && echo 192.0.2.1; }
+'''
+        for port, status, events in [
+            ("", "0", ["enabled", "restart", "127.0.0.1:53"]),
+            ("0", "1", ["enabled", "restart"]),
+            ("5353", "2", ["enabled", "restart", "127.0.0.1:5353", "reload"]),
+        ]:
+            with self.subTest(port=port):
+                log = self.file("events", "")
+                resolv = self.file("resolv.conf", "original\n")
+                self.run_command([BASH, "-s"], platform + revert + "\nrevert_dnsmasq\n",
+                                 PORT=port, STATUS=status)
+                self.assertEqual(log.read_text().splitlines(), events)
+                expected = "# Interface lan\nnameserver 192.0.2.1\n" if "reload" in events else "original\n"
+                self.assertEqual(resolv.read_text(), expected)
 
-    def test_prior_nine_patch_stack_upgrades_and_repeat_prepare_is_stable(self):
-        package = self.directory / "prior-stack"
-        make_package(package)
-        self.run_command(["git", "init", "-q", str(package)])
+    def test_watchdog_recovers_missing_ipv4_tun_default_despite_throw_routes(self):
+        source = (self.package / WATCHDOG).read_text(encoding="utf-8")
+        check = source[source.index("## 防火墙检查"):source.index("## Localnetwork")]
+        check = check.replace("/etc/init.d/openclash", "echo")
+        platform = r'''
+FIREWALL_RELOAD=0 MAX_FIREWALL_RELOAD=3 FW4=1 PROXY_FWMARK=0x162
+LOG_WATCHDOG() { :; }
+nft() { :; }
+uci_get_config() { [ "$1" = en_mode ] && echo "$MODE"; }
+ip() {
+   case "$*" in
+      'link show utun') echo 'utun: UP';;
+      'rule show') echo '1888: from all fwmark 0x162 lookup 354';;
+      'route list table 354') echo 'throw 10.0.0.0/8'; echo "$DEFAULT";;
+   esac
+}
+'''
+        for mode, route, expected in [
+            ("fake-ip-tun", "", "reload firewall"),
+            ("redir-host-mix", "default dev utun scope link", ""),
+            ("redir-host-mix", "default dev utun2 scope link", "reload firewall"),
+            ("fake-ip", "local default dev lo", ""),
+        ]:
+            with self.subTest(mode=mode, route=route):
+                result = self.run_command([BASH, "-s"], platform + check + "\n:\n", MODE=mode, DEFAULT=route)
+                self.assertEqual(result.stdout.strip(), expected)
+
+    def test_cron_defaults_preserve_explicit_zero_and_skip_disabled_tasks(self):
+        init = (self.package / INIT).read_text(encoding="utf-8")
+        cron = init[init.index("cron_append()\n"):init.index("del_cron()\n")].replace("/etc/crontabs/root", "root")
+        platform = r'''
+CRON_FILE=root
+uci_get_config() {
+   case "$1" in
+      auto_update|geoip_auto_update|auto_restart) echo 1;;
+      config_auto_update_mode) echo "$MODE";;
+      auto_restart_day_time) echo 0;;
+      auto_restart_week_time) echo '*';;
+      geoip_update_week_time) echo '';;
+      *) return 1;;
+   esac
+}
+config_load() { :; }
+config_foreach() { :; }
+crontab() { :; }
+'''
+        for mode in ("", "1"):
+            with self.subTest(mode=mode):
+                root = self.file("root", "# user job")
+                result = self.run_command([BASH, "-s"], platform + cron + "\nadd_cron\nadd_cron\n", MODE=mode)
+                expected = ["# user job"]
+                if mode != "1":
+                    expected.append("0 1 * * 0 /usr/share/openclash/openclash.sh #openclash-cron-task")
+                expected += ["0 1 * * 0 /usr/share/openclash/openclash_geo.sh geoip #openclash-cron-task",
+                             "0 0 * * * /etc/init.d/openclash restart #openclash-cron-task"]
+                self.assertEqual(root.read_text().splitlines(), expected)
+                self.assertEqual(result.stderr, "")
+
+    def test_overwrite_preserves_doubled_dollars_and_expands_named_variables(self):
+        path = self.package / SOURCES["YAML.rb"]
+        program = r'''eval(File.read(ARGV.shift, encoding: "UTF-8"), TOPLEVEL_BINDING)
+puts JSON.generate(YAML.overwrite_parse_line(STDIN.read)[1])'''
+        line = '''ruby_edit "literal$$NAME" "$NAME" '$NAME' '''
+        result = self.run_command([RUBY, "-E", "UTF-8", "-ryaml", "-rjson", "-e", program, str(path)],
+                                  line, NAME="expanded")
+        self.assertEqual(json.loads(result.stdout), ["literal$$NAME", "expanded", "$NAME"])
+
+    def test_prepare_rejects_drifted_or_missing_service_helpers_before_writing(self):
+        for helper in (HISTORY, WATCHDOG):
+            for missing in (False, True):
+                with self.subTest(helper=helper, missing=missing):
+                    package = self.directory / Path(helper).name / str(missing)
+                    make_package(package)
+                    target = package / helper
+                    if missing:
+                        target.unlink()
+                    else:
+                        target.write_bytes(target.read_bytes() + b"\n# unknown source drift\n")
+                    before = self.snapshot(package)
+                    result = self.prepare(package)
+                    self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertIn(helper, result.stderr)
+                    self.assertEqual(self.snapshot(package), before)
+
+    def test_prior_patch_stacks_upgrade_and_repeat_prepare_is_stable(self):
         names = (
             "wan-subnets", "checksum-filename", "ruby-ast", "dashboard-switch",
             "filename-safety", "tun-stack", "subscription-safety", "group-rename", "etag-lock",
+            "cache-after-stop", "dns-rule-compat",
         )
-        for name in names:
-            self.run_command(["git", "-C", str(package), "apply", str(CORE / "patches" / f"openclash-{name}.patch")])
-        before = self.snapshot(package)
-        result = self.prepare(package)
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        after = self.snapshot(package)
-        self.assertEqual({name for name in before if before[name] != after[name]}, {HISTORY, INIT, SOURCES["yml_change.sh"]})
-        self.assertEqual(after, self.snapshot(self.package))
-        result = self.prepare(package)
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual(self.snapshot(package), after)
+        for size in (9, 11):
+            with self.subTest(prior_patches=size):
+                package = self.directory / str(size)
+                make_package(package)
+                self.run_command(["git", "init", "-q", str(package)])
+                patches = [str(CORE / "patches" / f"openclash-{name}.patch") for name in names[:size]]
+                self.run_command(["git", "-C", str(package), "apply", *patches])
+                before = self.snapshot(package)
+                result = self.prepare(package)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                after = self.snapshot(package)
+                changed = {INIT, WATCHDOG, SOURCES["YAML.rb"], SOURCES["controller-openclash.lua"]}
+                if size == 9:
+                    changed.update({HISTORY, SOURCES["yml_change.sh"]})
+                self.assertEqual({name for name in before if before[name] != after[name]}, changed)
+                self.assertEqual(after, self.snapshot(self.package))
+                result = self.prepare(package)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(self.snapshot(package), after)
 
 
 if __name__ == "__main__":

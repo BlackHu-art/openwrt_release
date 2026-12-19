@@ -2,7 +2,7 @@
 
 SSR 与已选共享核心固定到 `fw876/helloworld@v198.2`；Passwall1 与 Passwall2 均已移除。
 共享 Xray 原始输入为 fw876 `26.10.21-r2` 完整配方及十份补丁，构建副本移植 UPX 复用后派生为 r3，要求 Go >=1.27.3；
-sing-box 保持 `1.14.3`，其他插件选择不变。旧 SSR 启动/DNS 修复仅用于历史回归。
+sing-box 由固定的 `1.14.3` 配方在构建副本升级到 `1.14.9`，其他插件选择不变。旧 SSR 启动/DNS 修复仅用于历史回归。
 项目标准 `build.sh` / GitHub Actions 在源码准备阶段应用当前集成调整，
 完整范围见 [fw876 集成说明](fw876-core-migration.md)。
 

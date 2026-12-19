@@ -29,8 +29,8 @@ Argon 子树内还包含空 `luci-app-argon-config` 兼容 recipe，随主题一
 | taskd | 1.0.3-r2 | small-package fca4816303d6 | custom_feed/taskd |
 | luci-lib-taskd | 1.0.26 | small-package fca4816303d6 | custom_feed/luci-lib-taskd |
 | luci-lib-xterm | 4.18.0 | small-package fca4816303d6 | custom_feed/luci-lib-xterm |
-| luci-theme-argon | 3.1.4 稳定版 | c5c0873e122d | feeds/luci/themes/luci-theme-argon |
-| luci-theme-aurora | 1.4.3 源码修复（非已发布稳定版） | 298dbcc74ddf | feeds/luci/themes/luci-theme-aurora |
+| luci-theme-argon | 3.2.2 稳定版 | 435760b1b4ae | feeds/luci/themes/luci-theme-argon |
+| luci-theme-aurora | 1.4.4 源码修复 | 1e0488f3e521 | feeds/luci/themes/luci-theme-aurora |
 | luci-app-aurora-config | 1.2.5 | a5299ce01448 | feeds/luci/applications/luci-app-aurora-config |
 
 完整仓库 URL、引用、提交和源路径均以锁文件为准。27 个 custom_feed 单元先写入
@@ -84,7 +84,7 @@ Passwall1 与 Passwall2 的源码及构建集成均已移除。
 UPX 只作为编译依赖引入；shadowsocks-rust 依赖标准 `rust/host`。
 Xray recipe 内启用 Naive outbound 时另按原配方下载固定哈希的 Cronet Clang，
 不需要导入单独 NaiveProxy 的 `gn/host` 包。
-Go 使用先校验再替换的 `27.x` 获取流程；sing-box 保持 `1.14.3`。
+Go 使用先校验再替换的 `27.x` 获取流程；sing-box 原始配方为 `1.14.3`，仅在构建副本中应用 [1.14.9 版本和归档校验更新](../patches/sing-box-1.14.9.patch)。
 固定 recipe 不表示把 Xray、sing-box 等核心源码归档全部内嵌，下载仍按 recipe 的来源和哈希执行。
 完整来源与 fw876 测试产物身份见
 [`xray-26.10.21.json`](../compat/proxy-cores/xray-26.10.21.json)。官方 Xray 二进制
@@ -109,7 +109,7 @@ SHA-256 为 `5eb5e0524a42b62895ee8163d50bf1d78999db7c1321646fdcca3c99c26249e2`�
 锁文件保留其独立来源和许可说明：捕获版本没有发布额外明确许可证，
 small-package 根 Apache-2.0 不能作为这个 gist 的许可证明。
 
-Argon 3.1.4 由主题唯一提供配置、RPC、界面与翻译，内部空兼容包保留旧包名和升级流程。
+Argon 3.2.2 由主题唯一提供配置、RPC、界面与翻译，内部空兼容包保留旧包名和升级流程。
 构建删除旧独立配置源码；集成标记或兼容包缺失即失败。Aurora 主题与配置仍是两个源码单元。
 
 QuickFile 另走外部获取流程，**不属于本目录**。已核对 2.0.8 官方 Rust 源码包哈希；
@@ -134,4 +134,4 @@ Aurora 构建副本还经过 `theme_compat.py` 完整脚本 guard。旧版或缺
 初始化仅补缺省和无冲突别名，保留已有设置；未来或未知 schema 不降级。
 Argon 仓库级初始化同样只填缺项。配置保护适配不修改原始受管源码；主题来源刷新独立更新完整原始文件及来源锁。
 
-2026-11-21 的完整主题来源刷新和 fw876 构建副本修复见 [维护记录](../../docs/maintenance/upstream-repairs-2026-11-21.md)。SSR 原始来源仍为 198-2，当前派生运行依赖与选择修复版本为 198-r3。
+2026-11-21 的完整主题来源刷新和 fw876 构建副本修复见 [维护记录](../../docs/maintenance/upstream-repairs-2026-11-21.md)。SSR 原始来源仍为 198-2，当前构建副本为 198-r4，见 [12 月 19 日修复记录](../../docs/maintenance/upstream-repairs-2026-12-19.md)。

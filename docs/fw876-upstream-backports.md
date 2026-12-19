@@ -4,9 +4,30 @@
 `fw876/helloworld@45893d778767f3bdb2fcb6e873cf8f9a667d94d4`（v198.2），
 来源锁、维护区快照和插件选择不随本次补丁改变。
 
+## 2026-12-19 补充修复
+
+核对到 [fw876/helloworld 的 32847d94](https://github.com/fw876/helloworld/commit/32847d941487b482b1a540d1a57a51e9b2ac94e4)。
+在 [SSR 构建副本补丁](../wrt_core/patches/ssrplus-v198-fw4-luci.patch) 中回移以下适用改动，派生版本为 `198-r4`。
+兼容脚本对完整、已审核的 r2、r3 构建目录支持原地准备；不涉及路由器上的软件包升级。
+
+| 上游提交 | 本项目处理 |
+| --- | --- |
+| [260ff84a](https://github.com/fw876/helloworld/commit/260ff84a431f3b6eb917eb2f44717e2e83208544) | 补齐 Xray、GeoData 等可选组件的条件依赖与构建配置追踪，保留 flock、dns2socks 及现有核心选择。 |
+| [e2cfe66d](https://github.com/fw876/helloworld/commit/e2cfe66d6914b986ecd1c4f86327a68f2af39c7c) | 组件更新页按 SimpleForm 加载，保留主程序在线更新限制。 |
+| [4b5fbf08](https://github.com/fw876/helloworld/commit/4b5fbf087ae9ec2b7aeaefe530f89eba59bfe856) | 连通检测只接受页面提供的两个目标，Google 检测要求 HTTPS 返回 204，避免重定向页面被误判为成功。 |
+| [ed07002a](https://github.com/fw876/helloworld/commit/ed07002aba0e9ddbc7f89a32425fc55576351cf7) | 启动、停止、重置在取得文件锁后才修改服务状态。锁文件保留，释放时显式解锁；启动失败先清理再解锁。按当前构建要求回移 fw4 路径，刷新国内 IPv4 地址时一次更新已存在的两个 nft 集合。空列表保留原集合，IPv6 仍按原调用约定单独更新。 |
+
+保留 Xray `26.10.21-r4`。本仓库没有 LoongArch64 目标，未引入对应的 UPX 例外；
+没有切换新版 Xray 的配置格式、未选的 iptables 后端或其他可选核心。
+
+[主机回归](../tests/test_ssrplus_v198.py) 检查条件依赖、排他锁、地址列表和构建副本升级，
+[LuCI 测试](../tests/test_ssrplus_v198_updates.py) 在隔离环境中模拟外部请求。
+[Linux 入口](../tests/test_ssrplus_v198_linux.sh) 在独立网络命名空间中用 BusyBox 和 nft 检查实际集合替换。
+各项结果还需结合当次 Linux CI、固件编译和实机记录判断。
+
 ## 2026-11-21 补充修复
 
-当前构建副本派生为 SSR `198-r3` 和 Xray `26.10.21-r4`：SSR 修正父包未选时的
+当时构建副本派生为 SSR `198-r3` 和 Xray `26.10.21-r4`。SSR 修正父包未选时的
 运行依赖选择，并补齐通用 `coreutils/timeout`；Xray 仅在 Naive 开启时允许 Cronet
 静态库链接参数，保留下述 UPX 复用修复。SSR 准备发生文件写入错误时会恢复原内容与权限，
 首次准备和上一版升级均可重试。具体来源与验证结果见

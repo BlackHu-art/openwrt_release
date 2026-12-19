@@ -75,6 +75,7 @@ stage_pre_install_source_fixes() {
     fix_default_set
     fix_miniupnpd || return 1
     update_golang || return 1
+    fix_sing_box_compat "$(get_custom_feed_worktree_dir)/sing-box" || return 1
     fix_xray_core_compat "$(get_custom_feed_worktree_dir)/xray-core" || return 1
     python3 "$BASE_PATH/simple_obfs_compat.py" "$(get_custom_feed_worktree_dir)/simple-obfs" || return 1
     change_dnsmasq2full
@@ -82,8 +83,7 @@ stage_pre_install_source_fixes() {
 
     update_default_lan_addr
     remove_something_nss_kmod
-    update_affinity_script
-    update_ath11k_fw
+    update_ath11k_fw || return 1
     # fix_mkpkg_format_invalid
     change_cpuusage
     update_tcping

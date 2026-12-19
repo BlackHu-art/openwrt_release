@@ -2,22 +2,13 @@
 
 set -e
 
-# 定位 wrt_core，兼容仓库根目录或上级目录调用。
-if [ -d "wrt_core" ]; then
-    WRT_CORE_PATH="wrt_core"
-elif [ -d "../wrt_core" ]; then
-    WRT_CORE_PATH="../wrt_core"
-else
-    echo "Error: wrt_core directory not found!"
-    exit 1
-fi
-
-BASE_PATH=$(cd "$WRT_CORE_PATH" && pwd)
+# 本地调用、容器和 Actions 都从脚本所在仓库解析配置与构建目录。
+REPO_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+cd "$REPO_ROOT"
+BASE_PATH="$REPO_ROOT/wrt_core"
 source "$BASE_PATH/modules/banner.sh"
 source "$BASE_PATH/modules/docker.sh"
 source "$BASE_PATH/modules/build_steps.sh"
-
-REPO_ROOT=$(cd "$BASE_PATH/.." && pwd)
 
 Dev=$1
 Build_Mod=$2
@@ -440,9 +431,11 @@ apply_config() {
 
     \cp -f "$CONFIG_FILE" "$BASE_PATH/../$BUILD_DIR/.config"
 
+    printf '\n' >> "$BASE_PATH/../$BUILD_DIR/.config"
     cat "$BASE_PATH/deconfig/compile_base.config" >> "$BASE_PATH/../$BUILD_DIR/.config"
 
     for fragment in "${EFFECTIVE_CONFIG_FRAGMENTS[@]}"; do
+        printf '\n' >> "$BASE_PATH/../$BUILD_DIR/.config"
         cat "$CONFIG_FRAGMENT_DIR/$fragment.config" >> "$BASE_PATH/../$BUILD_DIR/.config"
     done
 

@@ -13,6 +13,7 @@ import io
 import json
 import os
 from pathlib import Path, PurePosixPath
+import re
 import shutil
 import subprocess
 import sys
@@ -35,7 +36,7 @@ CORE_ARCHIVE_NAME = CORE_PREFIX + '.tar.gz'
 CORE_ARCHIVE_SHA256 = 'fd7bfb126ba15764d89a3a57efbea67602105a7bf394f81b7b5dd81693ddc5cb'
 CORE_TREE = '4f7381b2b6778f5f6b96d7e2dbdf7167753d2b52'
 CORE_TIMESTAMP = 1769178721
-MODERN_COMMIT = '000a4e74b17edfdc296f9eaa674344fc0adaaf95'
+MODERN_COMMIT = '0baf5dbda5951e2b907e8245492ff1e15cfd7bb1'
 MODERN_URL = 'https://raw.githubusercontent.com/LiBwrt/openwrt-6.x/' + MODERN_COMMIT + '/'
 MODERN_FILES = {
     'include/download.mk': 'd06a7ba7746d65121bd6d374dcad1e4fca359b675f23fe5b89522849fe99077f',
@@ -49,7 +50,7 @@ ARCHIVE_SHA256 = '4401734712dd034eb1088ce440d1bc64d053dfcd6f63f66c08cd48ab685930
 TAR_SHA256 = 'a203faeeb55271853270e0e84907d29d4e32043cf1bc86f4e45a4e78ff92816f'
 TIMESTAMP = 1766583635
 REQUIRED = os.environ.get('REQUIRE_SMARTDNS_DOWNLOAD') == '1'
-DOWNLOAD_TOOLS = ('bash', 'make', 'git', 'perl', 'curl', 'flock', 'tar', 'gzip', 'patch')
+DOWNLOAD_TOOLS = ('bash', 'make', 'git', 'perl', 'curl', 'flock', 'tar', 'gzip', 'patch', 'cc')
 BASH = os.environ.get('BASH') or (
     'C:/Program Files/Git/bin/bash.exe' if os.name == 'nt' else shutil.which('bash'))
 
@@ -343,6 +344,32 @@ def verify_core_payload(path, expected):
         raise AssertionError('Canonical SmartDNS core archive differs from the pinned Git blobs')
 
 
+def check_runtime_backports(source_dir, patched):
+    """Use the verified archive directly, without vendoring three more source files."""
+    with tempfile.TemporaryDirectory(prefix='smartdns-queries-') as temporary:
+        directory = Path(temporary)
+        functions = []
+        for filename, name in [('dns_server/request.c', '_dns_server_query_end'),
+                               ('dns_conf/plugin.c', '_config_plugin')]:
+            source = (source_dir / 'src' / filename).read_bytes()
+            match = re.search(rb'^(?:void|int) ' + name.encode() + rb'\([^\n]*\)\n\{.*?^\}',
+                              source, re.MULTILINE | re.DOTALL)
+            if not match:
+                raise AssertionError('Missing production SmartDNS function ' + name)
+            functions.append(match.group())
+        (directory / 'functions.h').write_bytes(b'\n'.join(functions) + b'\n')
+        harness = ROOT / 'tests/fixtures/smartdns-runtime/queries.c'
+        executable = directory / 'queries'
+        subprocess.run(['cc', '-std=gnu11', '-Isrc/include', '-I', str(directory), 'src/dns.c',
+                        str(harness), '-o', str(executable)], cwd=source_dir, check=True, timeout=60)
+        for case in ('compression', 'mdns', 'plugin'):
+            result = subprocess.run([str(executable), case], timeout=10)
+            expected = 0 if patched else 1
+            if result.returncode != expected:
+                raise AssertionError(f'SmartDNS {case} (patched={patched}) returned '
+                                     f'{result.returncode}, expected {expected}')
+
+
 @unittest.skipUnless(REQUIRED, 'actual SmartDNS core download is required by the Linux CI gate')
 class SmartDnsCoreDownload(unittest.TestCase):
     def test_canonical_core_uses_real_downloaders_verified_git_payload_and_strict_hash(self):
@@ -370,15 +397,20 @@ class SmartDnsCoreDownload(unittest.TestCase):
                     self.assertEqual(source_dir, build / 'build_dir' / CORE_PREFIX)
                     source_dir.parent.mkdir(parents=True)
                     subprocess.run(['tar', '-xzf', str(archive), '-C', str(source_dir.parent)], check=True)
+                    check_runtime_backports(source_dir, patched=False)
                     for name in ('100-smartdns-optimize.patch',
                                  '101-smartdns-shutdown-order.patch',
                                  '102-smartdns-dhcp-option.patch',
                                  '103-smartdns-serve-expired-no.patch',
-                                 '104-smartdns-expired-cache-config.patch'):
+                                 '104-smartdns-expired-cache-config.patch',
+                                 '105-smartdns-domain-compression.patch',
+                                 '106-smartdns-mdns-query-end.patch',
+                                 '107-smartdns-duplicate-plugin.patch'):
                         patch = subprocess.run(['patch', '-p1', '-F', '0', '-i',
                             str(ROOT / 'wrt_core/patches' / name)], cwd=source_dir,
                             capture_output=True, text=True, timeout=30)
                         self.assertEqual(patch.returncode, 0, patch.stdout + patch.stderr)
+                    check_runtime_backports(source_dir, patched=True)
                     print('SmartDNS canonical core ' + core + ': 445 pinned Git blobs + build directory/patch paths PASS', flush=True)
                     recipe = package / 'Makefile'
                     recipe.write_bytes(recipe.read_bytes().replace(CORE_ARCHIVE_SHA256.encode(), b'0' * 64))

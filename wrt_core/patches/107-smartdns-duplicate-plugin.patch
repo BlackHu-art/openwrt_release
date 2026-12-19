@@ -1,0 +1,19 @@
+From 7cd21bb45404646bf807f97153e030501f328a6f Mon Sep 17 00:00:00 2001
+Subject: [PATCH] conf: a plugin configured twice no longer stops the start
+
+Origin: https://github.com/pymumu/smartdns/commit/7cd21bb45404646bf807f97153e030501f328a6f
+Backported to pinned core 136c0c2690138d6dedd8b520281aafe49112643f.
+
+--- a/src/dns_conf/plugin.c
++++ b/src/dns_conf/plugin.c
+@@ -127,8 +127,8 @@
+ 
+ 	struct dns_conf_plugin *plugin = _config_get_plugin(file);
+ 	if (plugin != NULL) {
+-		tlog(TLOG_ERROR, "plugin '%s' already exists.", file);
+-		goto errout;
++		tlog(TLOG_WARN, "plugin '%s' is configured twice, using the first.", file);
++		return 0;
+ 	}
+ 
+ 	plugin = zalloc(1, sizeof(*plugin));

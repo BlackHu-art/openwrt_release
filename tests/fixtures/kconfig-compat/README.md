@@ -30,6 +30,10 @@ GPGME 配方没有文件级许可证头；其 `PKG_LICENSE` 描述软件负载�
 真实元数据重现 `fwknopd → luci-app-fwknopd → FWKNOPD_GPG → fwknopd` 循环。
 生产适配不修改这些父包和功能开关，而对精确审查的 `gnupg2-utils` 依赖增加 `+gnupg2`，
 使其自动选中必需运行时；依据为
-[上游问题 31215 的作者建议](https://github.com/openwrt/packages/issues/31215#issuecomment-6808924386)，
-不是已经合并的上游补丁。两种求值器同时验证原始环、修复、未选中包、GPG/NFQ 条件库、模块、
+[上游问题 31215 的作者建议](https://github.com/openwrt/packages/issues/31215#issuecomment-6808924386)。
+两种求值器同时验证原始环、修复、未选中包、GPG/NFQ 条件库、模块、
 默认值和重复应用；未知或缺失 GnuPG2 文件仍在写入前失败。
+
+`variants/1b1c520d/` 保存后来已在上游修复的 squeezelite 和 GnuPG2 两份原始配方。
+测试沿用原有 FFmpeg、GPGME 等配套样本，确认这两份新版配方无需改写，
+并检查未选中、内置和模块三种情形。来源与选择依据见[上游修复说明](../../../docs/kconfig-compat.md)。

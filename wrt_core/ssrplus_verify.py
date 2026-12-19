@@ -22,15 +22,16 @@ import tempfile
 MANIFEST_TARGET = "/usr/share/shadowsocksr/ssrplus-build.json"
 PACKAGE_NAME = "luci-app-ssr-plus"
 SOURCE_COMMIT = "45893d778767f3bdb2fcb6e873cf8f9a667d94d4"
-PREVIOUS_REPAIR_VERSION = "198-r2"
-REPAIR_VERSION = "198-r3"
+PRIOR_PATCH_COUNTS = {"198-r2": 3, "198-r3": 4}
+REPAIR_VERSION = "198-r4"
 REVIEWED_PATCHES = {
     "ssrplus-v198-integration.patch": "f5e2d59228e7b830c16702e03135ec0293159ae16dae75ca639e4ac4753eea66",
     "ssrplus-v198-xray-transports.patch": "c7bf3253b64e48f3c05623f1d465f80ecc9ebf2a44a57e71cf729946fe09824c",
     "ssrplus-v198-update-policy.patch": "6843a99fcb5d4529c1e9849b1c9b543cb9ec085f176c0a3ab7534d0d1c16707d",
     "ssrplus-v198-runtime-dependencies.patch": "33573b7046f52364c47e17ac42d15c2abda7bf911f0cd48d5d6f321a90c5cbfc",
+    "ssrplus-v198-fw4-luci.patch": "69a5800ca68b65f68c2fe54515c30fc044622920cae655c81c79314c55623a32",
 }
-PREPARED_RECIPE_SHA256 = "9159409a4da1daedbb7ca119022e35a879bf771baf17818815ae11c579451ec1"
+PREPARED_RECIPE_SHA256 = "db5288b492230661069bcf473f7b4ab7270fe734f55744ea9d9690cba0ce86bb"
 # Upstream Git mode 120000 entries for this pinned revision. Managed storage
 # keeps link text; the production feed loader restores these directory links.
 SOURCE_LINKS = {"po/zh-cn": "zh_Hans"}
@@ -176,7 +177,7 @@ def ar_entries(data):
 def package_identity(name, version, expected_version):
     if name != PACKAGE_NAME:
         raise VerificationError("wrong compiled package name: " + str(name))
-    # opkg uses 198-3 while apk uses 198-r3 for the same recipe release.
+    # opkg uses 198-4 while apk uses 198-r4 for the same recipe release.
     normalize = lambda value: re.sub(r"-r([0-9]+)$", r"-\1", str(value))
     if normalize(version) != normalize(expected_version):
         raise VerificationError(f"compiled package version mismatch: expected {expected_version}, got {version}")
@@ -384,8 +385,8 @@ def prepare_source(core, package):
     """Apply only reviewed package integration, rejecting unknown upstream bytes.
 
     Every original file is locked, including LuCI and updater sources. Reviewed
-    integration covers package dependencies/modes, Xray transport and updates;
-    init and DNS remain upstream bytes.
+    integration covers dependencies/modes, Xray transport and updates, LuCI,
+    service locking and fw4 set reloads.
     Work is staged in a private tree so drift never partially patches a feed.
     """
     core, package = Path(core).resolve(), Path(package).resolve()
@@ -483,17 +484,15 @@ def prepare_source(core, package):
             actual = hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest()
             if actual != blob:
                 raise VerificationError("unreviewed upstream source drift: " + relative)
-        previous_patches = patches[:-1]
-        for patch in previous_patches:
+        prior_count = PRIOR_PATCH_COUNTS.get(existing["repair_version"]) if existing else None
+        for count, patch in enumerate(patches, 1):
             git("apply", str(patch))
-        migrating = existing is not None and existing["repair_version"] == PREVIOUS_REPAIR_VERSION
-        if migrating:
-            verify_prepared(make_manifest(previous_patches, PREVIOUS_REPAIR_VERSION))
-        git("apply", str(patches[-1]))
+            if count == prior_count:
+                verify_prepared(make_manifest(patches[:count], existing["repair_version"]))
         if sha256((staged / "Makefile").read_bytes()) != PREPARED_RECIPE_SHA256:
             raise VerificationError("SSR derived Makefile differs from reviewed runtime backport")
         manifest = make_manifest(patches, REPAIR_VERSION)
-        if existing is not None and not migrating:
+        if existing is not None and prior_count is None:
             verify_prepared(manifest)
         (staged / manifest_relative).write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         # Integration changes only canonical translation files. Leave the

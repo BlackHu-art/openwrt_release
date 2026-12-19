@@ -46,7 +46,11 @@ struct sk_buff {
     int nonlinear;
 };
 struct skb_seq_state { struct sk_buff *skb; unsigned int from, to; };
-typedef struct { int unused; } af_conn_t;
+typedef struct { int ignore; } af_conn_t;
+static int urls, hosts, apps;
+#define update_url_visiting_info(client, flow) (++urls)
+#define af_update_active_host_list(client, flow) (++hosts)
+#define af_update_active_app_list(client, flow) (++apps)
 static int af_conn_lock, allocation_calls, live_allocations, last_gfp;
 static int fail_allocation, fail_copy, copy_calls;
 static void *kmalloc(size_t len, int flags) {
@@ -166,6 +170,23 @@ static int test_nonlinear(void) {
     }
     return 0;
 }
+static int test_recording(void) {
+    int enabled, whitelist, ignore;
+    for (enabled = 0; enabled <= 1; enabled++)
+        for (whitelist = 0; whitelist <= 1; whitelist++)
+            for (ignore = 0; ignore <= 1; ignore++) {
+                int record = enabled && !whitelist;
+                urls = hosts = apps = 0;
+                record_bypass(enabled, whitelist, ignore);
+                REQUIRE(urls == record);
+                REQUIRE(hosts == record);
+                REQUIRE(apps == (record && !ignore));
+                urls = 0;
+                record_gateway(enabled, whitelist, ignore);
+                REQUIRE(urls == record);
+            }
+    return 0;
+}
 static unsigned char *guarded_data(const char *text, size_t length) {
     char *region;
     size_t page;
@@ -228,6 +249,7 @@ int main(int argc, char **argv) {
     if (!strcmp(argv[1], "allocation-failure")) return test_copy_failure(1);
     if (!strcmp(argv[1], "lock")) { REQUIRE(connection_allocation() == NF_ACCEPT); REQUIRE(af_conn_lock == 0); return 0; }
     if (!strcmp(argv[1], "nonlinear")) return test_nonlinear();
+    if (!strcmp(argv[1], "recording")) return test_recording();
     if (!strcmp(argv[1], "http-short")) return test_http_short();
     if (!strcmp(argv[1], "http-valid")) return test_http_valid();
     if (!strcmp(argv[1], "lan")) return test_lan();

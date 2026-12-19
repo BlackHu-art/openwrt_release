@@ -217,6 +217,31 @@ class FilenameLuaTests(PackageTest):
         calls = [tuple(value.values()) for value in self.state.calls.values()]
         return [call for call in calls if kind is None or call[0] == kind]
 
+    def test_dashboard_requires_nonempty_index_and_protects_last_working_panel(self):
+        self.lua.execute('''
+            local fs = package.loaded["luci.openclash"]
+            fs.isdirectory = function(path) return true end
+            fs.stat = function(path, key) assert(key == "size"); return #state.files[path] end
+            fs.uci_get_config = function(_, key)
+                if key == "default_dashboard" then return "yacd" end
+            end
+        ''')
+        self.state.files["/usr/share/openclash/ui/dashboard/index.html"] = "<html>"
+        self.state.files["/usr/share/openclash/ui/yacd/index.html"] = ""
+        self.controller.action_dashboard_type()
+        self.assertTrue(self.state.response.dashboard)
+        self.assertFalse(self.state.response.yacd)
+        self.assertFalse(self.state.response.metacubexd)
+        self.assertEqual(self.state.response.default_dashboard, "")
+        self.state.form.name = "Yacd"
+        self.controller.action_default_dashboard()
+        self.assertEqual(self.state.status, 500)
+        self.assertEqual(self.calls("uci.set"), [])
+        self.state.form.name = "Dashboard"
+        self.controller.action_delete_dashboard()
+        self.assertEqual(self.state.response.delete_state, 0)
+        self.assertEqual(self.calls("service"), [])
+
     def test_update_rejects_invalid_names_before_starting_service(self):
         for name in INVALID:
             with self.subTest(name=name):

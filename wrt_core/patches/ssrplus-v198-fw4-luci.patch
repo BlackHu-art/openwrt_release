@@ -1,0 +1,385 @@
+Backport fw876 metadata, LuCI, restart and fw4 route list fixes to our v198 tree.
+
+Backport-from: fw876/helloworld@260ff84a431f3b6eb917eb2f44717e2e83208544 (fix Makefile dependency drift)
+Backport-from: fw876/helloworld@e2cfe66d6914b986ecd1c4f86327a68f2af39c7c (fix component page dispatch)
+Backport-from: fw876/helloworld@4b5fbf087ae9ec2b7aeaefe530f89eba59bfe856 (verify Google connectivity with HTTPS generate_204)
+Backport-from: fw876/helloworld@ed07002aba0e9ddbc7f89a32425fc55576351cf7 (fix concurrent restart race and chinaipset reload)
+
+Retain the pinned core selection and local package requirements. Keep one
+lock inode and explicitly release it even if a child inherited the descriptor.
+On our required fw4 backend, refresh both available sets in a single nft
+transaction, validating list syntax before passing it to nft. Keep the pinned
+IPv6 calling convention and leave unselected iptables behavior unchanged.
+
+--- a/Makefile
++++ b/Makefile
+@@ -1,10 +1,8 @@
+ include $(TOPDIR)/rules.mk
+ 
+-LUCI_TITLE:=luci-app-ssr-plus
+-LUCI_PKGARCH:=all
+ PKG_NAME:=luci-app-ssr-plus
+ PKG_VERSION:=198
+-PKG_RELEASE:=3
++PKG_RELEASE:=4
+ 
+ PKG_CONFIG_DEPENDS:= \
+ 	CONFIG_PACKAGE_$(PKG_NAME)_Iptables_Transparent_Proxy \
+@@ -12,10 +10,10 @@
+ 	CONFIG_PACKAGE_$(PKG_NAME)_INCLUDE_NONE_V2RAY \
+ 	CONFIG_PACKAGE_$(PKG_NAME)_INCLUDE_Xray \
+ 	CONFIG_PACKAGE_$(PKG_NAME)_INCLUDE_ChinaDNS_NG \
+-	CONFIG_PACKAGE_$(PKG_NAME)_INCLUDE_DNS2TCP \
+ 	CONFIG_PACKAGE_$(PKG_NAME)_INCLUDE_MosDNS \
+ 	CONFIG_PACKAGE_$(PKG_NAME)_INCLUDE_Http_Proxy \
+ 	CONFIG_PACKAGE_$(PKG_NAME)_INCLUDE_Mihomo \
++	CONFIG_PACKAGE_$(PKG_NAME)_INCLUDE_GeoData \
+ 	CONFIG_PACKAGE_$(PKG_NAME)_INCLUDE_Shadow_TLS \
+ 	CONFIG_PACKAGE_$(PKG_NAME)_INCLUDE_Kcptun \
+ 	CONFIG_PACKAGE_$(PKG_NAME)_INCLUDE_NaiveProxy \
+@@ -27,14 +25,20 @@
+ 	CONFIG_PACKAGE_$(PKG_NAME)_INCLUDE_ShadowsocksR_Libev_Client \
+ 	CONFIG_PACKAGE_$(PKG_NAME)_INCLUDE_ShadowsocksR_Libev_Server
+ 
+-LUCI_TITLE:=SS/SSR/V2Ray/Trojan/NaiveProxy/Tuic/ShadowTLS/Hysteria/AnyTLS/Socks5/Clash LuCI interface
++LUCI_TITLE:=LuCI support for SSR-Plus (Multi-protocol Proxy)
+ LUCI_PKGARCH:=all
+ LUCI_DEPENDS:= \
+ 	+libuci-lua +lua +luci-compat +dns2tcp +dnsmasq-full \
+-	+ip-full +lua-neturl +libuci-lua +microsocks +ipt2socks +lyaml \
++	+ip-full +lua-neturl +microsocks +ipt2socks +lyaml \
+ 	+resolveip +curl +nping +flock +dns2socks +coreutils +coreutils-timeout \
+ 	+PACKAGE_$(PKG_NAME)_INCLUDE_ChinaDNS_NG:chinadns-ng \
+ 	+PACKAGE_$(PKG_NAME)_INCLUDE_MosDNS:mosdns \
++	+PACKAGE_$(PKG_NAME)_INCLUDE_Http_Proxy:3proxy \
++	+PACKAGE_$(PKG_NAME)_INCLUDE_Mihomo:mihomo \
++	+PACKAGE_$(PKG_NAME)_INCLUDE_Mihomo:v2ray-geoip \
++	+PACKAGE_$(PKG_NAME)_INCLUDE_GeoData:v2ray-geoip \
++	+PACKAGE_$(PKG_NAME)_INCLUDE_GeoData:v2ray-geosite \
++	+PACKAGE_$(PKG_NAME)_INCLUDE_Xray:xray-core \
+ 	+PACKAGE_$(PKG_NAME)_INCLUDE_Shadow_TLS:shadow-tls \
+ 	+PACKAGE_$(PKG_NAME)_INCLUDE_Kcptun:kcptun-client \
+ 	+PACKAGE_$(PKG_NAME)_INCLUDE_NaiveProxy:naiveproxy \
+@@ -108,7 +112,6 @@
+ 
+ 	config PACKAGE_$(PKG_NAME)_INCLUDE_Xray
+ 	bool "Xray-core"
+-	select PACKAGE_xray-core if PACKAGE_$(PKG_NAME)
+ endchoice
+ 
+ config PACKAGE_$(PKG_NAME)_INCLUDE_ChinaDNS_NG
+@@ -121,19 +124,14 @@
+ 
+ config PACKAGE_$(PKG_NAME)_INCLUDE_Http_Proxy
+ 	bool "Include HTTP(S) Proxy Server"
+-	select PACKAGE_3proxy if PACKAGE_$(PKG_NAME)
+ 	default y if (aarch64||arm||i386||loongarch64||riscv64||x86_64)
+ 
+ config PACKAGE_$(PKG_NAME)_INCLUDE_Mihomo
+ 	bool "Include Mihomo (Clash Support)"
+-	select PACKAGE_mihomo if PACKAGE_$(PKG_NAME)
+-	select PACKAGE_v2ray-geoip if PACKAGE_$(PKG_NAME)
+ 	default y if i386||loongarch64||riscv64||x86_64
+ 
+ config PACKAGE_$(PKG_NAME)_INCLUDE_GeoData
+ 	bool "Include GeoData (GeoIP and GeoSite)"
+-	select PACKAGE_v2ray-geoip if PACKAGE_$(PKG_NAME)
+-	select PACKAGE_v2ray-geosite if PACKAGE_$(PKG_NAME)
+ 	default y if i386||x86_64
+ 
+ config PACKAGE_$(PKG_NAME)_INCLUDE_Shadow_TLS
+--- a/luasrc/controller/shadowsocksr.lua
++++ b/luasrc/controller/shadowsocksr.lua
+@@ -651,7 +651,7 @@
+ 	entry({"admin", "services", "shadowsocksr", "control"}, cbi("shadowsocksr/control"), _("Access Control"), 30).leaf = true
+ 	entry({"admin", "services", "shadowsocksr", "advanced"}, cbi("shadowsocksr/advanced"), _("Advanced Settings"), 50).leaf = true
+ 	entry({"admin", "services", "shadowsocksr", "server"}, arcombine(cbi("shadowsocksr/server"), cbi("shadowsocksr/server-config")), _("SSR Server"), 60).leaf = true
+-	entry({"admin", "services", "shadowsocksr", "component"}, cbi("shadowsocksr/component"), _("Component Update"), 65).leaf = true
++	entry({"admin", "services", "shadowsocksr", "component"}, form("shadowsocksr/component"), _("Component Update"), 65).leaf = true
+ 	entry({"admin", "services", "shadowsocksr", "status"}, form("shadowsocksr/status"), _("Status"), 70).leaf = true
+ 	entry({"admin", "services", "shadowsocksr", "check"}, call("check_status"))
+ 	entry({"admin", "services", "shadowsocksr", "refresh"}, call("refresh_data"))
+@@ -1617,7 +1617,14 @@
+ function check_status()
+ 	local e = {}
+ 	local target = luci.http.formvalue("set") or ""
+-	e.ret = luci.sys.call("curl -m 3 -sS -o /dev/null http://www." .. target .. ".com >/dev/null 2>&1")
++	if target == "google" then
++		local code = luci.sys.exec("curl -m 5 -s -o /dev/null -w '%{http_code}' https://www.google.com/generate_204")
++		e.ret = code == "204" and 0 or 1
++	elseif target == "baidu" then
++		e.ret = luci.sys.call("curl -m 3 -s -o /dev/null http://www.baidu.com")
++	else
++		e.ret = 1
++	end
+ 	luci.http.prepare_content("application/json")
+ 	luci.http.write_json(e)
+ end
+--- a/root/etc/init.d/shadowsocksr
++++ b/root/etc/init.d/shadowsocksr
+@@ -14,6 +14,7 @@
+ SERVICE_DAEMONIZE=1
+ NAME=shadowsocksr
+ LOCK_FILE=/var/lock/ssrplus.lock
++LOCK_HELD=0
+ LOG_FILE=/var/log/ssrplus.log
+ TMP_PATH=/var/etc/ssrplus
+ TMP_BIN_PATH=$TMP_PATH/bin
+@@ -867,26 +868,27 @@
+ }
+ 
+ set_lock() {
+-	exec 1000>"$LOCK_FILE"
+-	flock -xn 1000
++	local retries="${1:-0}"
++	[ "$LOCK_HELD" = 0 ] || return 1
++	mkdir -p "${LOCK_FILE%/*}" || return 1
++	exec 9>"$LOCK_FILE" || return 1
++	while ! flock -xn 9; do
++		if [ "$retries" -le 0 ]; then
++			exec 9>&-
++			return 1
++		fi
++		retries=$((retries - 1))
++		sleep 1
++	done
++	LOCK_HELD=1
+ }
+ 
+ unset_lock() {
+-	flock -u 1000
+-	rm -rf "$LOCK_FILE"
+-}
+-
+-unlock() {
+-	failcount=1
+-	while [ "$failcount" -le 10 ]; do
+-		if [ -f "$LOCK_FILE" ]; then
+-			failcount=$((failcount + 1))
+-			sleep 1
+-			[ "$failcount" -ge 10 ] && unset_lock
+-		else
+-			break
+-		fi
+-	done
++	[ "$LOCK_HELD" = 1 ] || return 0
++	# Keep one inode for waiters. Children may have inherited the open file.
++	flock -u 9
++	exec 9>&-
++	LOCK_HELD=0
+ }
+ 
+ _exit() {
+@@ -1107,7 +1109,7 @@
+ 		_exit 2
+ 	}
+ 	ulimit -n 1000000
+-	${file_func:-echolog "  - ${ln_name}"} "$@" >/dev/null 2>&1 &
++	${file_func:-echolog "  - ${ln_name}"} "$@" 9>&- >/dev/null 2>&1 &
+ }
+ 
+ check_run_environment() {
+@@ -3088,7 +3090,7 @@
+ 	local list_file
+ 	local tmp_file
+ 
+-	set_lock
++	set_lock || return 1
+ 	echolog "----------start------------"
+ 	mkdir -p /var/run /var/lock /var/log "$DNSMASQ_CONF_DIR" "$TMP_BIN_PATH" "$TMP_DNSMASQ_PATH" "$CLASH_CONFIG_DIR"
+ 	echo "conf-dir=${TMP_DNSMASQ_PATH}" >"$DNSMASQ_CONF_DIR/dnsmasq-ssrplus.conf"
+@@ -3107,10 +3109,10 @@
+ 		Start_Run
+ 		start_http_proxy
+ 		start_xhttp_addr
+-		if ! start_rules; then
++		if ! start_rules 9>&-; then
+ 			echolog "ERROR: 无法安装透明代理规则，启动中止。"
++			stop_locked
+ 			unset_lock
+-			stop
+ 			return 1
+ 		fi
+ 		set_ipv6_dns_filter start
+@@ -3129,7 +3131,7 @@
+ 			done
+ 		fi
+ 		add_cron
+-		start_switch
++		start_switch 9>&-
+ 	else
+ 		echolog "未启动主节点，禁止连接的域名正在加载。"
+ 		sed -e 's/[[:space:]]*#.*$//' -e '/^[[:space:]]*$/d' -e "s/.*/address=\/&\//" /etc/ssrplus/deny.list > "$TMP_DNSMASQ_PATH/denylist.conf"
+@@ -3180,7 +3182,7 @@
+ 		fi
+ 		start_http_proxy
+ 	fi
+-	/etc/init.d/dnsmasq restart >/dev/null 2>&1
++	/etc/init.d/dnsmasq restart 9>&- >/dev/null 2>&1
+ 	check_server
+ 	if [ "$USE_TABLES" = "nftables" ]; then
+ 		CURRENT_SERVER="$(uci_get_by_type global global_server nil)"
+@@ -3190,7 +3192,7 @@
+ 		fi
+ 	fi
+ 	start_server
+-	start_monitor
++	start_monitor 9>&-
+ 	clean_log
+ 	echolog "-----------end------------"
+ 	unset_lock
+@@ -3202,15 +3204,13 @@
+ 	start
+ }
+ 
+-stop() {
++stop_locked() {
+ 	local run_mode
+ 	local OLD_SERVER
+ 	local NEW_SERVER
+ 	local srulecount
+ 	local handle
+ 
+-	unlock
+-	set_lock
+ 	check_run_environment
+ 	# Save ipsets before stopping to persist transparent proxy state
+ 	if [ "$USE_TABLES" = "iptables" ]; then
+@@ -3313,15 +3313,20 @@
+ 			"$TMP_PATH"/ssr-server*.json \
+ 			"$TMP_PATH"/*-config-*.json
+ 
+-		/etc/init.d/dnsmasq restart >/dev/null 2>&1
++		/etc/init.d/dnsmasq restart 9>&- >/dev/null 2>&1
+ 	fi
+ 	del_cron
++}
++
++stop() {
++	set_lock 10 || return 1
++	stop_locked
+ 	unset_lock
+ }
+ 
+ reset() {
+-	stop
+-	set_lock
++	set_lock 10 || return 1
++	stop_locked
+ 	rm -rf /etc/config/shadowsocksr "$LOG_FILE"
+ 	[ -f "/etc/ssrplus/xhttp_address.txt" ] && rm -f /etc/ssrplus/xhttp_address.txt
+ 	touch /etc/config/shadowsocksr "$LOG_FILE"
+--- a/root/usr/share/shadowsocksr/chinaipset.sh
++++ b/root/usr/share/shadowsocksr/chinaipset.sh
+@@ -1,6 +1,6 @@
+ #!/bin/sh
+ 
+-. $IPKG_INSTROOT/etc/init.d/shadowsocksr
++. "$IPKG_INSTROOT/etc/init.d/shadowsocksr"
+ 
+ check_run_environment
+ 
+@@ -8,49 +8,51 @@
+ china_ip="${1:-${china_ip:-/etc/ssrplus/china_ssr.txt}}"
+ [ -f "$china_ip" ] || exit 1
+ 
+-if [ "$2" = "6" ]; then
+-	[ "$USE_TABLES" = "nftables" ] || exit 0
+-	nft list set inet ss_spec china6 >/dev/null 2>&1 || exit 0
++if [ "$USE_TABLES" = "nftables" ]; then
++	family="$2"
++	case "$family" in
++		6) set -- "inet ss_spec china6" ;;
++		"")
++			case "${SKIP_INET:-0}" in
++				0) set -- "inet ss_spec china" "ip ss_spec_mangle china" ;;
++				1) set -- "inet ss_spec china" ;;
++				2) set -- "ip ss_spec_mangle china" ;;
++				*) echolog "chinaipset: invalid SKIP_INET=$SKIP_INET"; exit 1 ;;
++			esac
++			;;
++		*) exit 1 ;;
++	esac
++
++	# Read once. Never pass arbitrary input to nft or flush an empty list.
++	elements=$(awk -v family="$family" '
++		{
++			sub(/#.*/, "")
++			sub(/^[[:space:]]+/, "")
++			sub(/[[:space:]]+$/, "")
++			if ($0 == "") next
++			if (family == 6) {
++				if ($0 !~ /^[0-9A-Fa-f:.]+(\/[0-9]+)?$/ || !index($0, ":")) exit 1
++			} else if ($0 !~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+(\/[0-9]+)?$/) exit 1
++			print $0 ","
++		}
++	' "$china_ip") || exit 1
++	[ -n "$elements" ] || exit 0
++
++	# Each table is optional. Replace all active sets in one transaction.
+ 	{
+-		echo 'flush set inet ss_spec china6'
+-		echo 'add element inet ss_spec china6 {'
+-		sed -e 's/#.*//' -e '/^[[:space:]]*$/d' -e 's/$/,/' "$china_ip"
+-		echo '}'
++		for target do
++			nft list set $target >/dev/null 2>&1 || continue
++			echo "flush set $target"
++			echo "add element $target {"
++			printf '%s\n' "$elements"
++			echo "}"
++		done
+ 	} | nft -f -
+ 	exit $?
+ fi
+ 
++[ "$2" = "6" ] && exit 0
+ case "$USE_TABLES" in
+-	nftables)
+-		skip_inet="${SKIP_INET:-0}"
+-
+-		case "$skip_inet" in
+-			1)
+-				{
+-					# ss_spec / inet (仅在表和 set 存在时添加)
+-					if nft list set inet ss_spec china >/dev/null 2>&1; then
+-						echo "add element inet ss_spec china {"
+-						grep -vE '^\s*#|^\s*$' "$china_ip" | sed 's/^/  /;s/$/,/'
+-						echo "}"
+-					fi
+-				} | nft -f - || exit 1
+-				;;
+-			2)
+-				{
+-					# ss_spec_mangle / ip (仅在表和 set 存在时添加)
+-					if nft list set ip ss_spec_mangle china >/dev/null 2>&1; then
+-						echo "add element ip ss_spec_mangle china {"
+-						grep -vE '^\s*#|^\s*$' "$china_ip" | sed 's/^/  /;s/$/,/'
+-						echo "}"
+-					fi
+-				} | nft -f - || exit 1
+-				;;
+-			*)
+-				echolog "chinaipset: invalid SKIP_INET=$skip_inet"
+-				exit 1
+-				;;
+-		esac
+-		;;
+ 	iptables)
+ 		ipset -! flush china 2>/dev/null
+ 		ipset -! -R <<-EOF || exit 1
+--- a/root/usr/share/shadowsocksr/update.lua
++++ b/root/usr/share/shadowsocksr/update.lua
+@@ -237,8 +237,10 @@
+ 				luci.sys.call("/usr/share/shadowsocksr/chinaipset.sh /etc/ssrplus/china6_ssr.txt 6")
+ 			elseif type == "gfw_data" or type == "ad_data" then
+ 				luci.sys.call("/usr/share/shadowsocksr/gfw2ipset.sh")
+-			else
+-				if luci.sys.call("command -v ipset >/dev/null 2>&1") == 0 then
++			elseif type == "ip_data" then
++				if luci.sys.call("command -v fw4 >/dev/null 2>&1 && command -v nft >/dev/null 2>&1") == 0 then
++					luci.sys.call("SKIP_INET=0 /usr/share/shadowsocksr/chinaipset.sh " .. TMP_PATH .. "/china_ssr.txt")
++				elseif luci.sys.call("command -v ipset >/dev/null 2>&1") == 0 then
+ 					luci.sys.call("/usr/share/shadowsocksr/chinaipset.sh " .. TMP_PATH .. "/china_ssr.txt")
+ 				end
+ 			end

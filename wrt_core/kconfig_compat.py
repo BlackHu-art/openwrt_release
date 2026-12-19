@@ -40,6 +40,14 @@ REVIEWED_VARIANTS = {
         "67525c5f8b5ee6dbcba1bb4f42bcea6cdc34346d2bc6072db77bf21a2e792c5f",
     ),
 }
+# immortalwrt/packages@1b1c520d contains both upstream fixes. The new
+# squeezelite select must stay inside its parent guard to cap FFmpeg at m
+# for module builds. Accept these originals only, never reverse an old edit
+# into one of these hashes or accept a version with the old edits applied.
+UPSTREAM_FIXED = {
+    SQUEEZE + "/Makefile": "b1a649bb868e9d2962500dba8757dd9c4ca5ee11fcfd850a6bc62bfc07f1ab5e",
+    GNUPG2 + "/Makefile": "eef7246ee15935ab3ac4ab97fe6d211acd268159eaaf270588cebfb6181d1b1f",
+}
 EDITS = {
     GNUPG2 + "/Makefile": (
         # Upstream issue 31215: a non-select runtime prerequisite propagates the
@@ -92,6 +100,8 @@ def prepare(build_dir: Path) -> None:
                 or any(p.is_symlink() for p in path.parents if p != build_dir and build_dir in p.parents)):
             raise ValueError(f"Kconfig input is not a build-local regular file: {relative}")
         content = path.read_bytes()
+        if relative in UPSTREAM_FIXED and hashlib.sha256(content).hexdigest() == UPSTREAM_FIXED[relative]:
+            continue
         original = content
         edits = EDITS.get(relative, ())
         if modern_qt and relative == QT + "/Config.in":

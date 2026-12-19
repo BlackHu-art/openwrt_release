@@ -355,7 +355,8 @@ exit "$status"
         self.assertEqual(self.recipe.read_bytes(), expected)
         for name in ("100-smartdns-optimize.patch", "101-smartdns-shutdown-order.patch",
                      "102-smartdns-dhcp-option.patch", "103-smartdns-serve-expired-no.patch",
-                     "104-smartdns-expired-cache-config.patch"):
+                     "104-smartdns-expired-cache-config.patch", "105-smartdns-domain-compression.patch",
+                     "106-smartdns-mdns-query-end.patch", "107-smartdns-duplicate-plugin.patch"):
             self.assertEqual((self.package / "patches" / name).read_bytes(),
                              (ROOT / "wrt_core/patches" / name).read_bytes(), name)
         self.assertTrue((self.build / "luci-clone-reached").is_file())

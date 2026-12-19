@@ -8,7 +8,7 @@
 现有 `package-metadata.pl` 中虚拟 provider 比较符号的修正不能消除这两个环。新适配不扩大对元数据生成器的改写，而在安装 feeds 前调用 [`kconfig_compat.py`](../wrt_core/kconfig_compat.py)，验证完整配方后只修改构建副本：
 
 1. Qt5 OpenGL choice 去除父包依赖，仍默认 `NONE`。
-2. squeezelite custom 的父包 `if` 改为普通 menu，全部功能开关仍默认 n。
+2. 旧版 squeezelite custom 的父包 `if` 改为普通 menu，全部功能开关仍默认 n。已修复的新版配方保留父包条件。
 
 这些选项会在配置菜单中可见，但不会因此选择父包或库。原 `DEPENDS`、版本、编译参数和用户配置均保留；选中父包后仍按功能开关选择 Mesa、FFmpeg 和相应库，库的架构、video-support 等限制仍生效。上游 FFmpeg 配方已使用同类无父包 guard 的菜单，并说明其避免循环的原因。
 
@@ -45,8 +45,8 @@ GPG 选项又处于 fwknop 父包菜单内。流程当时仍以成功结束，�
 要求主程序预先启用，却没有自动选中它；元数据生成器因而把父包的条件依赖向 LuCI 传播。
 这与 [上游问题 31215](https://github.com/openwrt/packages/issues/31215) 相同。
 [上游作者建议](https://github.com/openwrt/packages/issues/31215#issuecomment-6808924386)
-将该依赖改为 `+gnupg2`，让工具包自动携带必需的主程序。该建议尚未以合并提交提供；
-本项目按精确来源实现这一兼容修复，不将其描述为已合并的上游补丁。
+将该依赖改为 `+gnupg2`，让工具包自动携带必需的主程序。11 月 21 日上游尚未合入，
+本项目按精确来源对旧配方实现这一兼容修复。后续上游合入情况见下节。
 
 适配器仅对已审查的完整 GnuPG2 配方增加这一处 `+`，不修改 fwknop 或 LuCI 配方、
 GPG / NFQ 捕获的父包 guard、默认 n、条件库、版本或编译参数。
@@ -58,3 +58,18 @@ GPG / NFQ 捕获的父包 guard、默认 n、条件库、版本或编译参数�
 先重现原始三节点循环，再验证修复后父包未选择时选项及库保持未选中；父包选为 y / m 时，
 可选 GPG、NFQ 捕获及 libpcap 切换仍保留；四个锁定分支的 GnuPG2 工具包会携带同级 y / m 运行时。
 同时检查重复运行不重写、未知/缺失配方在任何写入前被拒绝。测试不代表 fwknop 目标架构编译或设备运行验证。
+
+## 2026-12-19 上游已修复的两份 master 配方
+
+[ImmortalWrt packages 1b1c520d](https://github.com/immortalwrt/packages/tree/1b1c520da8b5249c6c902e42bf6685c21c5e4d55)
+包含两项原生修复。适配器先核对原文件的完整 SHA-256，匹配的两份配方保持原样。
+旧版配方继续按各自规则处理。新版文件被套用旧补丁、撤销上游修复或出现未知变化时，适配器在写入前拒绝处理。
+
+- [squeezelite 2.0.0.1584-r3](https://github.com/immortalwrt/packages/commit/4703b1c6996fbc5dd5a61e66d4931c7710113b40)
+  由 WMA/ALAC 选项直接选择 `libffmpeg`，打包时再按开关记录运行依赖。
+  保留父包 `if` 可避免未选择播放器时单独拉入库，也能确保播放器作为模块时库保持模块。
+- [GnuPG2 2.5.25-r1](https://github.com/immortalwrt/packages/commit/c8d1a7092364714e74d09024224c9c923b94c72e)
+  已在 `gnupg2-utils` 中声明 `+gnupg2`。回归覆盖 LuCI、fwknopd 和 GPG 运行库的未选中、模块和内置三种组合。
+
+两份原件与校验值记录在[测试来源清单](../tests/fixtures/kconfig-compat/sources.json)。
+测试检查首次和重复运行时文件内容及修改时间均不变，验证范围限于配置生成与依赖选择。

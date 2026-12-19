@@ -170,14 +170,8 @@ mktemp() {
                 else:
                     self.assertEqual(values["current_version"], "198.2-1")
 
-    def test_mainprogram_http_request_is_refused_and_revision_metadata_survives(self):
+    def load_controller(self, execute):
         lua = LuaRuntime(unpack_returned_tuples=True)
-        commands = []
-        def execute(command):
-            action = re.search(r"'(mainprogram_(?:upgrade|info)|xray_info)' 2>/dev/null$", command)[1]
-            values, events = self.run_updater(action)
-            commands.extend(events)
-            return "\n".join(key + "=" + value for key, value in values.items())
         lua.globals().py_exec = execute
         lua.execute('''module=function() end
 local empty={}; require=function(name)
@@ -191,6 +185,84 @@ luci={http={formvalue=function(key) return key=="component" and component or "di
     sys={exec=py_exec},util={shellquote=function(s) return "'"..s.."'" end}}
 ''')
         lua.execute((self.package / "luasrc/controller/shadowsocksr.lua").read_bytes())
+        return lua
+
+    def test_component_page_uses_the_simple_form_dispatcher(self):
+        lua = self.load_controller(lambda command: self.fail(command))
+        lua.execute('''
+nixio = { fs = {access = function() return true end} }
+routes = {}
+entry = function(path, handler) routes[path[#path]] = handler; return {} end
+form = function(name) return "form:" .. name end
+cbi = function(name) return "cbi:" .. name end
+alias = function() end
+call = function() end
+arcombine = function() end
+_ = function(s) return s end
+index()
+''')
+        self.assertEqual(lua.globals().routes.component, "form:shadowsocksr/component")
+        self.assertEqual(lua.globals().routes.client, "cbi:shadowsocksr/client")
+
+    def test_manual_ip_update_refreshes_fw4_sets_even_without_ipset(self):
+        source = (self.package / "root/usr/share/shadowsocksr/update.lua").read_text(encoding="utf-8")
+        lua = LuaRuntime(unpack_returned_tuples=True)
+        commands = []
+        lua.globals().record = commands.append
+        lua.execute('''
+arg = {"ip_data"}
+require = function() return {cursor=function() return {get_first=function() return "fixture" end} end} end
+luci = {sys = {
+    call = function(command)
+        record(command)
+        return command:find("command -v ipset", 1, true) and 1 or 0
+    end,
+    exec = function(command)
+        if command:find("md5sum") then return command:find("/tmp/") and "new" or "old" end
+        return "1"
+    end
+}}
+io.lines = function() return coroutine.wrap(function() coroutine.yield("conf-dir=/tmp/dns") end) end
+os.remove = function() end
+os.exit = function(status) assert(status == 0) end
+print = function() end
+''')
+        lua.execute(source.split("\n", 1)[1])
+        self.assertEqual([command for command in commands if "chinaipset.sh" in command],
+                         ["SKIP_INET=0 /usr/share/shadowsocksr/chinaipset.sh /var/etc/ssrplus/china_ssr.txt"])
+
+    def test_connectivity_status_accepts_only_known_targets_and_a_real_204(self):
+        for target, response, expected in (("google", "204", 0), ("google", "302", 1),
+                                            ("google", "200", 1), ("google", "", 1),
+                                            ("baidu", 0, 0), ("baidu", 7, 7),
+                                            ("other", None, 1)):
+            with self.subTest(target=target, response=response):
+                commands = []
+                lua = self.load_controller(lambda command: commands.append(command) or response)
+                lua.globals().target = target
+                lua.execute('''
+luci.http.formvalue = function(key) assert(key == "set"); return target end
+luci.sys.call = py_exec
+check_status()
+''')
+                self.assertEqual(lua.globals().response.ret, expected)
+                if target == "other":
+                    self.assertEqual(commands, [])
+                else:
+                    self.assertEqual(len(commands), 1)
+                    if target == "google":
+                        self.assertIn("https://www.google.com/generate_204", commands[0])
+                    else:
+                        self.assertIn("http://www.baidu.com", commands[0])
+
+    def test_mainprogram_http_request_is_refused_and_revision_metadata_survives(self):
+        commands = []
+        def execute(command):
+            action = re.search(r"'(mainprogram_(?:upgrade|info)|xray_info)' 2>/dev/null$", command)[1]
+            values, events = self.run_updater(action)
+            commands.extend(events)
+            return "\n".join(key + "=" + value for key, value in values.items())
+        lua = self.load_controller(execute)
         lua.globals().component_upgrade()
         self.assertFalse(lua.globals().response["success"])
         self.assertEqual(lua.globals().response["error"], "managed_update")

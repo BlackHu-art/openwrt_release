@@ -93,7 +93,7 @@ cmp "$BUILD_DIR/quickstart-first" "$BUILD_DIR/quickstart-second"
 ''')
         self.assert_ok(result)
 
-    def test_managed_core_recipes_keep_complete_fw_xray_and_existing_sing_box(self):
+    def test_managed_core_recipes_keep_fw_xray_and_update_stable_sing_box_in_build_only(self):
         result = self.run_stage('''
 target="$BUILD_DIR/feeds/custom_feed"
 install_managed_package xray-core "$target/xray-core"
@@ -102,7 +102,15 @@ mkdir -p "$BUILD_DIR/feeds/packages/lang/golang/golang"
 printf 'GO_VERSION_MAJOR_MINOR:=1.27\nGO_VERSION_PATCH:=3\n' > "$BUILD_DIR/feeds/packages/lang/golang/golang/Makefile"
 fix_xray_core_compat "$target/xray-core"
 grep -q '^PKG_VERSION:=26.10.21$' "$target/xray-core/Makefile"
-grep -q '^PKG_VERSION:=1.14.3$' "$target/sing-box/Makefile"
+fix_sing_box_compat "$target/sing-box"
+fix_sing_box_compat "$target/sing-box"
+grep -Fxq 'PKG_VERSION:=1.14.3' "$BASE_PATH/managed/packages/sing-box/Makefile"
+grep -Fxq 'PKG_VERSION:=1.14.9' "$target/sing-box/Makefile"
+grep -Fxq 'PKG_HASH:=0ab5b568826632ee4e38354b269bf30d6737ac20639c48da03d4bc8c191beef3' "$target/sing-box/Makefile"
+sed 's/^PKG_HASH:=.*/PKG_HASH:=unexpected/' "$target/sing-box/Makefile" > "$target/changed"
+cp "$target/changed" "$target/sing-box/Makefile"
+if fix_sing_box_compat "$target/sing-box"; then exit 1; fi
+cmp "$target/changed" "$target/sing-box/Makefile"
 test "$(find "$target/xray-core/patches" -name '*.patch' | wc -l)" -eq 10
 grep -q '^PKG_VERSION:=26.10.21$' "$BASE_PATH/managed/packages/xray-core/Makefile"
 fix_xray_core_compat "$target/xray-core"

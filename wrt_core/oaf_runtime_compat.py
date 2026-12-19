@@ -16,10 +16,16 @@ import tempfile
 ROOT = Path(__file__).resolve().parent
 RAW = ROOT / "managed/packages"
 PATCH = ROOT / "patches/oaf-runtime-safety.patch"
-PATCH_SHA256 = "d67b7ac294074edbe9539f5099e267cc82db2f6f409a5df08845c01e30a57ca6"
+PATCH_SHA256 = "9f8fa105a025c83404d03a0bd446fa0b636a94d56f5f46faa812f428e452f43d"
 REVIEWED = {
     "oaf/src/fwx_main.c": "daf59e7fa8173f047e8b82a05f71bc297f159b606bd55b8bce2a071084957750",
     "open-app-filter/src/main.c": "e0ea3ab83ab3f60612244172fe8e7b78828fc8d4e31c4aafd21e41aff307bdfb",
+}
+# A build directory prepared with the complete 0892bf4f backport can
+# upgrade in place. Mixed kernel/backend states still fail before writing.
+PREVIOUS_PREPARED = {
+    "oaf/src/fwx_main.c": "5dc233d63960dbd94735cb46cb24f5a02423cb777a3eb441acc302758ef0e34e",
+    "open-app-filter/src/main.c": "5cd5c09c72c201be9ace761ee422610c7b6b7b0bd9510030fb392ced3f9be9ff",
 }
 
 
@@ -124,7 +130,8 @@ def prepare(oaf_dir, appfilter_dir, *, check_only=False):
     actual = {relative: _read(target(relative)) for relative in original}
     if actual == prepared:
         return {"changed": False, "needs_update": False, "patch": "oaf-runtime-safety"}
-    if actual != original:
+    if actual != original and {name: hashlib.sha256(data).hexdigest()
+                               for name, data in actual.items()} != PREVIOUS_PREPARED:
         changed = sorted(relative for relative in actual if actual[relative] != original[relative])
         raise ValueError("OAF runtime source drift or partial preparation; no files changed: " + ", ".join(changed))
     if check_only:
@@ -137,9 +144,11 @@ def prepare(oaf_dir, appfilter_dir, *, check_only=False):
     try:
         # Prepare replacements and rollback bytes before publishing any change.
         for relative in original:
+            if actual[relative] == prepared[relative]:
+                continue
             destination = target(relative)
             mode = destination.stat().st_mode & 0o777
-            for mapping, data in ((staged, prepared[relative]), (backups, original[relative])):
+            for mapping, data in ((staged, prepared[relative]), (backups, actual[relative])):
                 with tempfile.NamedTemporaryFile(prefix=".oaf-runtime-", dir=destination.parent, delete=False) as stream:
                     temporary = Path(stream.name)
                     temporary_paths.append(temporary)
@@ -147,7 +156,7 @@ def prepare(oaf_dir, appfilter_dir, *, check_only=False):
                 temporary.chmod(mode)
                 mapping[relative] = temporary
         try:
-            for relative in original:
+            for relative in staged:
                 os.replace(staged[relative], target(relative))
                 published.append(relative)
         except OSError:

@@ -16,6 +16,8 @@
 
 ## 当前集成说明
 
+- [2026-12-19 上游更新](maintenance/upstream-repairs-2026-12-19.md)涵盖本轮固件、构建脚本、主题与插件。
+
 以下文档随实现维护，具体版本和文件身份最终以源码、来源锁和测试入口为准。
 
 - [生产受管源码](../wrt_core/managed/README.md) 与 [生产来源锁](../wrt_core/managed/sources.lock.json)：实际构建输入、完整文件集合及哈希。

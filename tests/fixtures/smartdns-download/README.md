@@ -42,6 +42,7 @@ gzip。这个门禁会下载并验证与既有 simple-obfs 回归相同的固定
 - 原路径：`include/download.mk`
 - SHA-256：`d06a7ba7746d65121bd6d374dcad1e4fca359b675f23fe5b89522849fe99077f`
 
+LiBwrt 更新到 `0baf5dbda5951e2b907e8245492ff1e15cfd7bb1` 后这四个文件的内容保持一致，在线回归改用新提交。
 测试中 `MODERN_FILES` 同时固定此底座的 `scripts/download.pl`、`dl_github_archive.py` 和
 `projectsmirrors.json` 的完整 SHA-256；真实网络门禁获取这些文件并校验后使用。
 下载程序仍是上游实现，仅在临时镜像清单中清空公共镜像，避免命中旧缓存遮蔽实际来源。
@@ -57,8 +58,16 @@ GitHub tar 的 owner/group 为 0/root，普通文件 0664，可执行文件 / �
 
 核心真实下载在上述两个框架下均执行，校验实际 `PKG_BUILD_DIR`、真实解包与优化补丁路径，
 再用错误哈希要求实际下载器拒绝字节并删除临时下载。此核心检查与原 WebUI 真下载共用
-`REQUIRE_SMARTDNS_DOWNLOAD=1`，Linux 必需门禁不能跳过；还需要 `patch` 工具。
+`REQUIRE_SMARTDNS_DOWNLOAD=1`，Linux 必需门禁不能跳过，还需要 `patch` 和 `cc`。
 默认离线检查展开两个框架的核心命令和构建路径，保留 WebUI unset/n/y/m 选择测试。
+
+解包后，[C 测试](../smartdns-runtime/queries.c) 直接编译已校验归档中的 DNS 编解码文件，
+并提取两个原始函数，用模拟的请求与插件状态验证行为。测试先在原版本复现问题，
+再按编号应用 100 至 107 全部补丁，复查以下修复。测试没有启动完整服务或实机联网。
+
+- [105 域名压缩](https://github.com/pymumu/smartdns/commit/deb4840d3cc7cfc87435b5607556d4a99c935ba8) 在哈希相同的情况下仍区分两个域名，重复的相同名称继续压缩。
+- [106 局域网 mDNS 查询](https://github.com/pymumu/smartdns/commit/4b962d9a71b3b5af6e8a1c2b8dc4017cd5242040) 等并行查询都结束后再判断超时，避免提前返回空答案。
+- [107 重复插件配置](https://github.com/pymumu/smartdns/commit/7cd21bb45404646bf807f97153e030501f328a6f) 保留第一次配置，文件不存在时仍报错。
 
 原 `.tar.zst` 的 `d7e149…` 已由固定 Git blob + GNU tar 1.35 / zstd 1.5.7 独立重现，
 原配方的 `5ef82e…` 生产环境无法从已过期日志恢复；没有把未证明的工具版本解释当成事实。

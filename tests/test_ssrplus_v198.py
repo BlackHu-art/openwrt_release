@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Current fw876 v198.2 integration; 190-r12 tests are historical fixtures only.
 
-The integration preserves upstream init and DNS. Explicit transport and update
-patches adapt the configuration generator and the shared core update policy.
+The integration preserves the DNS policy. Reviewed patches adapt the service
+lock, fw4 reloads, LuCI, configuration generator and shared core update policy.
 Real Lua and shell execute with UCI/process/filesystem boundaries substituted.
 """
 import base64
@@ -201,6 +201,7 @@ $(eval $(call BuildPackage,$(PKG_NAME)))
                           "INCLUDE_DIR=../../../include", "dumpinfo"], package)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         metadata = "Source-Makefile: feeds/custom_feed/luci-app-ssr-plus/Makefile\n" + result.stdout
+        self.dependencies = re.search(r"^Depends: (.*)$", metadata, re.M)[1].split()
         leaves = set(self.iptables + self.nftables + self.feature_packages +
                      ("firewall4", "coreutils", "coreutils-timeout", "librt"))
         for deps in re.findall(r"^Depends: (.*)$", metadata, re.M):
@@ -218,6 +219,16 @@ $(eval $(call BuildPackage,$(PKG_NAME)))
         modules = "modules" if os.environ.get("KCONFIG_CONF") else "option modules"
         prelude = f'config MODULES\n bool\n {modules}\n default y\nconfig x86_64\n bool\n default y\n'
         write(self.build / "Kconfig", prelude + result.stdout)
+
+    def test_conditional_packages_are_recorded_in_the_package_metadata(self):
+        for feature, packages in {"Http_Proxy": ("3proxy",), "Mihomo": ("mihomo", "v2ray-geoip"),
+                                  "GeoData": ("v2ray-geoip", "v2ray-geosite"), "Xray": ("xray-core",)}.items():
+            for package in packages:
+                self.assertIn(f"+PACKAGE_luci-app-ssr-plus_INCLUDE_{feature}:{package}", self.dependencies)
+        self.assertEqual(self.dependencies.count("+libuci-lua"), 1)
+        recipe = prepared_source()["Makefile"].decode()
+        self.assertIn("CONFIG_PACKAGE_$(PKG_NAME)_INCLUDE_GeoData", recipe)
+        self.assertNotIn("CONFIG_PACKAGE_$(PKG_NAME)_INCLUDE_DNS2TCP", recipe)
 
     def test_disabled_ssr_does_not_select_runtime_packages(self):
         from test_kconfig_compat import evaluate
@@ -262,20 +273,22 @@ class SourceIntegration(unittest.TestCase):
     def snapshot(self):
         return source_snapshot(self.package)
 
-    def test_new_source_prepares_idempotently_preserving_upstream_runtime(self):
+    def test_new_source_prepares_idempotently_with_reviewed_changes(self):
         result = prepare_source(self.package)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         manifest = json.loads((self.package / MANIFEST).read_text())
         self.assertEqual(manifest["source_commit"], COMMIT)
-        self.assertEqual(manifest["repair_version"], "198-r3")
+        self.assertEqual(manifest["repair_version"], "198-r4")
         self.assertEqual(set(manifest["patches"]), {"ssrplus-v198-integration.patch",
             "ssrplus-v198-xray-transports.patch", "ssrplus-v198-update-policy.patch",
-            "ssrplus-v198-runtime-dependencies.patch"})
+            "ssrplus-v198-runtime-dependencies.patch", "ssrplus-v198-fw4-luci.patch"})
         changed = {source.relative_to(UPSTREAM).as_posix() for source in UPSTREAM.rglob("*")
                    if source.is_file() and source.relative_to(UPSTREAM).as_posix() != TRANSLATION_LINK
                    and (self.package / source.relative_to(UPSTREAM)).read_bytes() != source.read_bytes()}
         self.assertEqual(changed, {
             "Makefile", "root/usr/share/shadowsocksr/gen_config.lua",
+            "root/etc/init.d/shadowsocksr", "root/usr/share/shadowsocksr/chinaipset.sh",
+            "root/usr/share/shadowsocksr/update.lua",
             "root/usr/share/shadowsocksr/update_components.sh",
             "luasrc/controller/shadowsocksr.lua", "luasrc/view/shadowsocksr/component.htm",
             "po/zh_Hans/ssr-plus.po",
@@ -283,9 +296,10 @@ class SourceIntegration(unittest.TestCase):
         for source in (UPSTREAM / "root").rglob("*"):
             if source.is_file():
                 relative = source.relative_to(UPSTREAM)
-                # Explicit exceptions adapt the selected core and updater policy.
-                # Init, DNS helpers and firewall retain upstream bytes exactly.
+                # The remaining DNS and firewall scripts retain upstream bytes.
                 if relative.as_posix() not in {
+                    "root/etc/init.d/shadowsocksr", "root/usr/share/shadowsocksr/chinaipset.sh",
+                    "root/usr/share/shadowsocksr/update.lua",
                     "root/usr/share/shadowsocksr/gen_config.lua",
                     "root/usr/share/shadowsocksr/update_components.sh",
                 }:
@@ -325,8 +339,10 @@ class SourceIntegration(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(self.snapshot(), before)
 
-    def prepare_prior_release(self):
+    def prepare_prior_release(self, version="198-r3"):
         patches = self.prior_patches()
+        if version == "198-r3":
+            patches.append(ROOT / "wrt_core/patches/ssrplus-v198-runtime-dependencies.patch")
         for patch in patches:
             subprocess.run(["git", "apply", str(patch)], cwd=self.package,
                            check=True, capture_output=True, timeout=30)
@@ -338,17 +354,23 @@ class SourceIntegration(unittest.TestCase):
                 path.chmod(int(mode, 8))
                 files["/" + relative[5:]] = {"sha256": hashlib.sha256(path.read_bytes()).hexdigest(), "mode": mode}
         manifest_path = self.package / MANIFEST
-        prior = {"source_commit": COMMIT, "repair_version": "198-r2", "files": files,
+        prior = {"source_commit": COMMIT, "repair_version": version, "files": files,
                  "patches": {patch.name: hashlib.sha256(patch.read_bytes()).hexdigest() for patch in patches}}
         manifest_path.write_text(json.dumps(prior), encoding="utf-8")
         return prior
+
+    def test_first_preparation_is_still_upgradable(self):
+        self.prepare_prior_release("198-r2")
+        result = prepare_source(self.package)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(json.loads((self.package / MANIFEST).read_text())["repair_version"], "198-r4")
 
     def test_complete_prior_preparation_is_upgraded_and_stale_manifest_fails(self):
         prior = self.prepare_prior_release()
         manifest_path = self.package / MANIFEST
         result = prepare_source(self.package)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual(json.loads(manifest_path.read_text())["repair_version"], "198-r3")
+        self.assertEqual(json.loads(manifest_path.read_text())["repair_version"], "198-r4")
         manifest_path.write_text(json.dumps(prior), encoding="utf-8")
         before = self.snapshot()
         result = prepare_source(self.package)
@@ -375,7 +397,7 @@ class SourceIntegration(unittest.TestCase):
 
         result = prepare_source(self.package)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual(json.loads((self.package / MANIFEST).read_text())["repair_version"], "198-r3")
+        self.assertEqual(json.loads((self.package / MANIFEST).read_text())["repair_version"], "198-r4")
 
     def test_manifest_write_failure_rolls_back_first_preparation(self):
         self.assert_manifest_write_failure_rolls_back_and_allows_retry()
@@ -445,13 +467,13 @@ class SourceIntegration(unittest.TestCase):
                     payload = gzip.compress(containers.tar_bytes(data_files(damage)))
                     artifact = self.package.parent / ("compiled." + kind)
                     if kind == "ipk":
-                        control = b"Package: luci-app-ssr-plus\nVersion: 198-3\nArchitecture: all\n"
+                        control = b"Package: luci-app-ssr-plus\nVersion: 198-4\nArchitecture: all\n"
                         artifact.write_bytes(containers.ar_bytes([
                             ("debian-binary", b"2.0\n"),
                             ("control.tar.gz", gzip.compress(containers.tar_bytes([("control", control, 0o644)]))),
                             ("data.tar.gz", payload)]))
                     else:
-                        info = b"pkgname = luci-app-ssr-plus\npkgver = 198-r3\narch = all\n"
+                        info = b"pkgname = luci-app-ssr-plus\npkgver = 198-r4\narch = all\n"
                         artifact.write_bytes(gzip.compress(containers.tar_bytes([(".PKGINFO", info, 0o644)])) + payload)
                     result = subprocess.run([os.sys.executable, str(ROOT / "wrt_core/ssrplus_verify.py"),
                         "package", "--manifest", str(expected), "--package", str(artifact)],
@@ -525,6 +547,8 @@ class ProductionFeedIntegration(unittest.TestCase):
         self.assertEqual((alias / "ssr-plus.po").read_bytes(), (self.package / "po/zh_Hans/ssr-plus.po").read_bytes())
         after = source_snapshot(self.package)
         expected_changes = {"Makefile", "root/usr/share/shadowsocksr/gen_config.lua",
+            "root/etc/init.d/shadowsocksr", "root/usr/share/shadowsocksr/chinaipset.sh",
+            "root/usr/share/shadowsocksr/update.lua",
             "root/usr/share/shadowsocksr/update_components.sh", "luasrc/controller/shadowsocksr.lua",
             "luasrc/view/shadowsocksr/component.htm", "po/zh_Hans/ssr-plus.po"}
         self.assertEqual({name for name in before if before[name][:2] != after[name][:2]}, expected_changes)
@@ -597,6 +621,7 @@ class UpstreamRuntime(unittest.TestCase):
         self.env["TEST_ROOT"] = self.base.as_posix()
         self.preamble = r'''
 source "$TEST_ROOT/init"
+LOCK_FILE="$TEST_ROOT/ssrplus.lock"
 TMP_PATH="$TEST_ROOT/runtime" TMP_BIN_PATH="$TEST_ROOT/bin"
 DNSMASQ_CONF_DIR="$TEST_ROOT/dnsmasq.d" TMP_DNSMASQ_PATH="$TEST_ROOT/dnsmasq-ssrplus.d"
 CLASH_CONFIG_DIR="$TEST_ROOT/clash"
@@ -623,6 +648,80 @@ add_dns_into_ipset() { :; }
         return subprocess.run([BASH, "--noprofile", "--norc", "-c", self.preamble + body],
             env=self.env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20)
 
+    def test_busy_lock_aborts_before_changing_rules_or_config(self):
+        for action in ("start", "stop", "reset"):
+            with self.subTest(action=action):
+                result = self.shell('''
+touch "$LOCK_FILE"
+flock() { [ "$1" = -xn ] || exit 97; return 1; }
+sleep() { :; }
+check_run_environment() { exit 96; }
+rm() { exit 95; }
+''' + action)
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertTrue((self.base / "ssrplus.lock").is_file())
+                self.assertFalse((self.base / "dnsmasq.d").exists())
+
+    @unittest.skipUnless(os.name == "posix", "requires POSIX descriptor locking")
+    def test_lock_ownership_and_reacquisition_with_real_flock(self):
+        result = self.shell('''
+# macOS lacks the command. Use the kernel flock operation via Python there.
+if ! command -v flock >/dev/null && [ "$(uname -s)" = Darwin ]; then
+    flock() {
+        python3 - "$@" <<'PY'
+import fcntl, sys
+flags = {"-xn": fcntl.LOCK_EX | fcntl.LOCK_NB, "-u": fcntl.LOCK_UN}
+try:
+    fcntl.flock(int(sys.argv[2]), flags[sys.argv[1]])
+except BlockingIOError:
+    sys.exit(1)
+PY
+    }
+fi
+set_lock || exit 91
+( flock -xn 8 ) 8>"$LOCK_FILE" && exit 92
+unset_lock || exit 93
+[ -f "$LOCK_FILE" ] || exit 94
+( flock -xn 8 ) 8>"$LOCK_FILE" || exit 95
+set_lock || exit 96
+unset_lock
+''')
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_nft_reload_updates_both_families_without_clearing_empty_input(self):
+        script = prepared_source()["root/usr/share/shadowsocksr/chinaipset.sh"]
+        (self.base / "reload").write_bytes(script)
+        (self.base / "etc/init.d").mkdir(parents=True)
+        (self.base / "etc/init.d/shadowsocksr").write_text(r'''
+check_run_environment() { USE_TABLES=nftables; }
+echolog() { :; }
+nft() {
+    case "$*" in
+        "list set "*) return 0 ;;
+        "-f -") echo "batch"; cat; return "${NFT_STATUS:-0}" ;;
+        *) exit 97 ;;
+    esac
+}
+''', newline="\n")
+        for mode, family, elements, expected, status in (
+                (0, "", " 192.0.2.0/24 # test\r\n", ("inet ss_spec china", "ip ss_spec_mangle china"), 0),
+                (1, "", "192.0.2.0/24", ("inet ss_spec china",), 0),
+                (2, "", "192.0.2.0/24", ("ip ss_spec_mangle china",), 0),
+                (0, "6", "2001:db8::/32", ("inet ss_spec china6",), 0),
+                (0, "", "# empty\n", (), 0), (0, "6", " \r\n", (), 0),
+                (3, "", "192.0.2.0/24", (), 1), (0, "", "bad data", (), 1),
+                (1, "", "192.0.2.0/24", ("inet ss_spec china",), 1)):
+            with self.subTest(mode=mode, family=family, elements=elements, status=status):
+                (self.base / "input").write_bytes(elements.encode())
+                self.env.update(SKIP_INET=str(mode), FAMILY=family, NFT_STATUS=str(status))
+                result = self.shell('IPKG_INSTROOT="$TEST_ROOT" bash "$TEST_ROOT/reload" "$TEST_ROOT/input" "$FAMILY"')
+                self.assertEqual(result.returncode, status, result.stdout + result.stderr)
+                self.assertEqual(result.stdout.count("batch\n"), int(bool(expected)))
+                self.assertEqual(result.stdout.count("flush set "), len(expected))
+                for table in expected:
+                    entry = elements.split()[0]
+                    self.assertIn(f"flush set {table}\nadd element {table} {{\n{entry},\n}}", result.stdout)
+
     def test_start_rejects_ipv6_on_iptables_before_starting_clients(self):
         result = self.shell('''
 set_lock() { :; }; unset_lock() { :; }
@@ -634,18 +733,18 @@ start
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertNotIn("incorrectly-started", result.stdout)
 
-    def test_rule_failure_unsets_lock_and_stops_before_dns(self):
+    def test_rule_failure_cleans_up_before_unlocking_without_starting_dns(self):
         result = self.shell('''
 set_lock() { echo lock; }; unset_lock() { echo unlock; }
 check_run_environment() { :; }; normalize_xray_protocol_nodes() { :; }
 load_config() { return 0; }; Start_Run() { echo client; }
 start_http_proxy() { :; }; start_xhttp_addr() { :; }
-start_rules() { echo rules; return 1; }; stop() { echo stop; }
+start_rules() { echo rules; return 1; }; stop_locked() { echo stop; }
 start_dns() { echo incorrectly-dns; }
 start
 ''')
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-        self.assertEqual(result.stdout.splitlines(), ["lock", "client", "rules", "unlock", "stop"])
+        self.assertEqual(result.stdout.splitlines(), ["lock", "client", "rules", "stop", "unlock"])
 
     def test_successful_start_uses_upstream_rule_dns_snapshot_order(self):
         result = self.shell('''

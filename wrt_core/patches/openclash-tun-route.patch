@@ -1,0 +1,20 @@
+# Selected from vernesong/OpenClash 4cf0b3281284d548a1d5a5a18ae15e0e2dc2554a.
+# Check the stable IPv4 TUN/mix modes only; IPv6 TUN with IPv4 TPROXY uses dev lo.
+diff --git a/root/usr/share/openclash/openclash_watchdog.sh b/root/usr/share/openclash/openclash_watchdog.sh
+index 0557297..d4b8cb9 100644
+--- a/root/usr/share/openclash/openclash_watchdog.sh
++++ b/root/usr/share/openclash/openclash_watchdog.sh
+@@ -276,8 +276,11 @@ fi
+          LOG_WATCHDOG "Setting Firewall For Rules Order..."
+          /etc/init.d/openclash reload "firewall"
+          let FIREWALL_RELOAD++
+-      elif [ -n "$(ip link show utun 2>/dev/null)" ] && [ -n "$(ip rule show 2>/dev/null | grep "fwmark $PROXY_FWMARK")" ] && [ -z "$(ip route list table 354)" ]; then
+-         ## 路由表检查
++      elif [ -n "$(ip link show utun 2>/dev/null)" ] &&
++           uci_get_config "en_mode" | grep -Eq '^(fake-ip|redir-host)-(tun|mix)$' &&
++           ip rule show 2>/dev/null | grep -Eq "fwmark ${PROXY_FWMARK}([[:space:]/]|$)" &&
++           ! ip route list table 354 | grep -Eq '^default dev utun([[:space:]]|$)'; then
++         ## 路由表检查（throw 条目不随 utun 删除，表非空也可能缺默认路由）
+          LOG_WATCHDOG "Setting Firewall For IP Rules Table Recreate..."
+          /etc/init.d/openclash reload "firewall"
+          let FIREWALL_RELOAD++

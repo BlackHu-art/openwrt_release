@@ -21,7 +21,7 @@ ensure_libffi_source() {
 fix_fortify_stdio() {
     # Backport OpenWrt eddb6342cd4a4470b489a9c9c39893be37440511 to the
     # reviewed S20M core, whose fortify wrapper warnings stop libxcrypt.
-    [[ ${COMMIT_HASH:-} == ec9ef10efc65da1e6d1de4e2c043c0e13d08eed8 ]] || return 0
+    [[ ${COMMIT_HASH:-} == c377f2a9263b499a6656a290481e19a9824629ea ]] || return 0
     local name="003-stdio.h-ignore-Wformat-nonliteral-in-snprintf-and-sp.patch"
     local source="$BASE_PATH/patches/$name"
     local destination="$BUILD_DIR/toolchain/fortify-headers/patches/$name"
@@ -109,9 +109,10 @@ PATCH_HASHES
 
 
 change_dnsmasq2full() {
-    if ! grep -q "dnsmasq-full" $BUILD_DIR/include/target.mk; then
-        sed -i 's/dnsmasq/dnsmasq-full/g' ./include/target.mk
-    fi
+    local target="$BUILD_DIR/include/target.mk"
+    # Match a package token only. A comment or another dnsmasq variant
+    # must not mask the default or turn dnsmasq-full into dnsmasq-full-full.
+    sed -i -E 's/(^|[[:space:]])dnsmasq([[:space:]]|$)/\1dnsmasq-full\2/g' "$target"
 }
 
 
@@ -169,17 +170,6 @@ remove_something_nss_kmod() {
 }
 
 
-update_affinity_script() {
-    local affinity_script_dir="$BUILD_DIR/target/linux/qualcommax"
-
-    if [ -d "$affinity_script_dir" ]; then
-        find "$affinity_script_dir" -name "set-irq-affinity" -exec rm -f {} \;
-        find "$affinity_script_dir" -name "smp_affinity" -exec rm -f {} \;
-        install -Dm755 "$BASE_PATH/patches/smp_affinity" "$affinity_script_dir/base-files/etc/init.d/smp_affinity"
-    fi
-}
-
-
 fix_hash_value() {
     local makefile_path="$1"
     local old_hash="$2"
@@ -210,22 +200,23 @@ apply_hash_fixes() {
 
 update_ath11k_fw() {
     local makefile="$BUILD_DIR/package/firmware/ath11k-firmware/Makefile"
-    local new_mk="$BASE_PATH/patches/ath11k_fw.mk"
-    local url="https://raw.githubusercontent.com/VIKINGYFY/immortalwrt/refs/heads/main/package/firmware/ath11k-firmware/Makefile"
+    local url="https://raw.githubusercontent.com/VIKINGYFY/immortalwrt/f9b0ce7650fdcc7f4793256a3ae43c1132e2bc49/package/firmware/ath11k-firmware/Makefile"
     local ipq60_target="$BUILD_DIR/target/linux/qualcommax/ipq60xx/target.mk"
     local ipq807_target="$BUILD_DIR/target/linux/qualcommax/ipq807x/target.mk"
 
     if [ -d "$(dirname "$makefile")" ]; then
         echo "正在更新 ath11k-firmware Makefile..."
-        if ! curl_retry -fsSL -o "$new_mk" "$url"; then
-            echo "错误：从 $url 下载 ath11k-firmware Makefile 失败" >&2
-            exit 1
-        fi
-        if [ ! -s "$new_mk" ]; then
-            echo "错误：下载的 ath11k-firmware Makefile 为空文件" >&2
-            exit 1
-        fi
-        mv -f "$new_mk" "$makefile"
+        (
+            new_mk=$(mktemp "$makefile.XXXXXX") || exit 1
+            trap 'rm -f -- "$new_mk"' EXIT
+            trap 'exit 1' HUP INT TERM
+            if ! curl_retry -fsSL -o "$new_mk" "$url" || [[ ! -s "$new_mk" ]]; then
+                echo "错误：无法获取 ath11k 固件配方，原文件未改动。" >&2
+                exit 1
+            fi
+            chmod 0644 "$new_mk" || exit 1
+            mv -f -- "$new_mk" "$makefile" || exit 1
+        ) || return 1
 
         if [ -f "$ipq60_target" ]; then
             sed -i 's/ath11k-firmware-ipq6018\([^-[:alnum:]_]\|$\)/ath11k-firmware-ipq6018-ddwrt\1/g' "$ipq60_target"

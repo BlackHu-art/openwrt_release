@@ -1,0 +1,36 @@
+From 4b962d9a71b3b5af6e8a1c2b8dc4017cd5242040 Mon Sep 17 00:00:00 2001
+Subject: [PATCH] dns_server: do not answer an mDNS query empty when its companion ends first
+
+Origin: https://github.com/pymumu/smartdns/commit/4b962d9a71b3b5af6e8a1c2b8dc4017cd5242040
+Backported to pinned core 136c0c2690138d6dedd8b520281aafe49112643f.
+The pinned core counts outstanding requests inline under ip_map_lock.
+Keep that decrement and inspect its prior value, as the upstream helper does.
+
+--- a/src/dns_server/request.c
++++ b/src/dns_server/request.c
+@@ -506,18 +506,18 @@
+ 	int request_wait = 0;
+ 	struct dns_conf_group *conf = request->conf;
+ 
+-	/* if mdns request timeout */
+-	if (request->is_mdns_lookup == 1 && request->rcode == DNS_RC_SERVFAIL) {
+-		request->rcode = DNS_RC_NOERROR;
+-		request->force_soa = 1;
+-		request->ip_ttl = _dns_server_get_conf_ttl(request, DNS_SERVER_ADDR_TTL);
+-	}
+-
+ 	pthread_mutex_lock(&request->ip_map_lock);
+ 	ip_num = atomic_read(&request->ip_map_num);
+ 	request_wait = request->request_wait;
+ 	request->request_wait--;
+ 	pthread_mutex_unlock(&request->ip_map_lock);
++
++	/* if mdns request timeout, a dualstack companion may end while the query itself is still waiting */
++	if (request_wait == 1 && request->is_mdns_lookup == 1 && request->rcode == DNS_RC_SERVFAIL) {
++		request->rcode = DNS_RC_NOERROR;
++		request->force_soa = 1;
++		request->ip_ttl = _dns_server_get_conf_ttl(request, DNS_SERVER_ADDR_TTL);
++	}
+ 
+ 	/* Not need to wait check result if only has one ip address */
+ 	if (ip_num <= 1 && request_wait == 1) {

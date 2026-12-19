@@ -1,0 +1,54 @@
+# Selected from vernesong/OpenClash a5624cb079a9adce058555fe626f7bb318c93d39.
+# Keep the stable subscription scheduler and duplicate checks, including interval mode.
+diff --git a/root/etc/init.d/openclash b/root/etc/init.d/openclash
+index 34eacf6..bcc1a3e 100644
+--- a/root/etc/init.d/openclash
++++ b/root/etc/init.d/openclash
+@@ -70,29 +70,39 @@ cron_append()
+    printf '%s\n' "$1" >> "$CRON_FILE"
+ }
+ 
++add_config_cron()
++{
++   local enable_opt="$1" day_opt="$2" week_opt="$3" cmd="$4" day week
++   [ "$(uci_get_config "$enable_opt")" = "1" ] || return 0
++   day=$(uci_get_config "$day_opt")
++   week=$(uci_get_config "$week_opt")
++   cron_append "0 ${day:-1} * * ${week:-0} $cmd #openclash-cron-task"
++}
++
+ add_cron()
+ {
+    [ "$(tail -n1 /etc/crontabs/root | wc -l)" -eq 0 ] && [ -n "$(cat /etc/crontabs/root 2>/dev/null)" ] && echo >> /etc/crontabs/root
+    [ -z "$(grep "openclash.sh" "$CRON_FILE" 2>/dev/null)" ] && {
+-      [ "$(uci_get_config "auto_update")" -eq 1 ] && [ "$(uci_get_config "config_auto_update_mode")" -ne 1 ] && echo "0 $(uci_get_config "auto_update_time" || 1) * * $(uci_get_config "config_update_week_time" || 0) /usr/share/openclash/openclash.sh #openclash-cron-task" >> $CRON_FILE
++      [ "$(uci_get_config "config_auto_update_mode")" = "1" ] || \
++         add_config_cron "auto_update" "auto_update_time" "config_update_week_time" "/usr/share/openclash/openclash.sh"
+    }
+    [ -z "$(grep "openclash_geo.sh" "$CRON_FILE" 2>/dev/null)" ] && {
+-      [ "$(uci_get_config "geo_auto_update")" -eq 1 ] && echo "0 $(uci_get_config "geo_update_day_time" || 1) * * $(uci_get_config "geo_update_week_time" || 0) /usr/share/openclash/openclash_geo.sh ipdb #openclash-cron-task" >> $CRON_FILE
+-      [ "$(uci_get_config "geosite_auto_update")" -eq 1 ] && echo "0 $(uci_get_config "geosite_update_day_time" || 1) * * $(uci_get_config "geosite_update_week_time" || 0) /usr/share/openclash/openclash_geo.sh geosite #openclash-cron-task" >> $CRON_FILE
+-      [ "$(uci_get_config "geoip_auto_update")" -eq 1 ] && echo "0 $(uci_get_config "geoip_update_day_time" || 1) * * $(uci_get_config "geoip_update_week_time" || 0) /usr/share/openclash/openclash_geo.sh geoip #openclash-cron-task" >> $CRON_FILE
+-      [ "$(uci_get_config "geoasn_auto_update")" -eq 1 ] && echo "0 $(uci_get_config "geoasn_update_day_time" || 1) * * $(uci_get_config "geoasn_update_week_time" || 0) /usr/share/openclash/openclash_geo.sh geoasn #openclash-cron-task" >> $CRON_FILE
++      add_config_cron "geo_auto_update" "geo_update_day_time" "geo_update_week_time" "/usr/share/openclash/openclash_geo.sh ipdb"
++      add_config_cron "geosite_auto_update" "geosite_update_day_time" "geosite_update_week_time" "/usr/share/openclash/openclash_geo.sh geosite"
++      add_config_cron "geoip_auto_update" "geoip_update_day_time" "geoip_update_week_time" "/usr/share/openclash/openclash_geo.sh geoip"
++      add_config_cron "geoasn_auto_update" "geoasn_update_day_time" "geoasn_update_week_time" "/usr/share/openclash/openclash_geo.sh geoasn"
+    }
+    [ -z "$(grep "openclash_chnroute.sh" "$CRON_FILE" 2>/dev/null)" ] && {
+-      [ "$(uci_get_config "chnr_auto_update")" -eq 1 ] && echo "0 $(uci_get_config "chnr_update_day_time" || 1) * * $(uci_get_config "chnr_update_week_time" || 0) /usr/share/openclash/openclash_chnroute.sh #openclash-cron-task" >> $CRON_FILE
++      add_config_cron "chnr_auto_update" "chnr_update_day_time" "chnr_update_week_time" "/usr/share/openclash/openclash_chnroute.sh"
+    }
+    [ -z "$(grep -E "dispatch_restart #openclash-cron-task|/etc/init.d/openclash restart #openclash-cron-task" "$CRON_FILE" 2>/dev/null)" ] && {
+-      [ "$(uci_get_config "auto_restart")" -eq 1 ] && echo "0 $(uci_get_config "auto_restart_day_time" || 1) * * $(uci_get_config "auto_restart_week_time" || 0) /etc/init.d/openclash restart #openclash-cron-task" >> $CRON_FILE
++      add_config_cron "auto_restart" "auto_restart_day_time" "auto_restart_week_time" "/etc/init.d/openclash restart"
+    }
+ 
+    config_load "openclash"
+    config_foreach add_overwrite_cron "config_overwrite"
+ 
+-   crontab $CRON_FILE
++   crontab "$CRON_FILE"
+ }
+ 
+ del_cron()

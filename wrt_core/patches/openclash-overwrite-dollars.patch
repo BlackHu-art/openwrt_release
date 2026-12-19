@@ -1,0 +1,15 @@
+# Selected from vernesong/OpenClash d646939708769bb9a8008a208fc4e63550eb0ab1.
+diff --git a/root/usr/share/openclash/YAML.rb b/root/usr/share/openclash/YAML.rb
+index 9bdd015..b0e7de0 100644
+--- a/root/usr/share/openclash/YAML.rb
++++ b/root/usr/share/openclash/YAML.rb
+@@ -1382,7 +1382,8 @@ module YAML
+ 	end
+ 
+ 	def self.overwrite_expand_env(text)
+-		text.gsub(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)/) do
++		text.gsub(/\$\$|\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)/) do |match|
++			next match if match == '$$'
+ 			ENV[Regexp.last_match(1) || Regexp.last_match(2)].to_s
+ 		end
+ 	end

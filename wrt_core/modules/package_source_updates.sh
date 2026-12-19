@@ -136,13 +136,20 @@ update_smartdns() {
     echo "SmartDNS 固定来源：$SMARTDNS_REPO@$SMARTDNS_ACTUAL"
 
     python3 "$BASE_PATH/smartdns_compat.py" "$SMARTDNS_DIR" || return 1
-    install -Dm644 "$BASE_PATH/patches/100-smartdns-optimize.patch" "$SMARTDNS_DIR/patches/100-smartdns-optimize.patch" || return 1
-    # b6139a: preserve client server_info until server cleanup finishes.
-    # smartdns_compat.py validates the pinned core and canonical archive hash.
-    install -Dm644 "$BASE_PATH/patches/101-smartdns-shutdown-order.patch" "$SMARTDNS_DIR/patches/101-smartdns-shutdown-order.patch" || return 1
-    install -Dm644 "$BASE_PATH/patches/102-smartdns-dhcp-option.patch" "$SMARTDNS_DIR/patches/102-smartdns-dhcp-option.patch" || return 1
-    install -Dm644 "$BASE_PATH/patches/103-smartdns-serve-expired-no.patch" "$SMARTDNS_DIR/patches/103-smartdns-serve-expired-no.patch" || return 1
-    install -Dm644 "$BASE_PATH/patches/104-smartdns-expired-cache-config.patch" "$SMARTDNS_DIR/patches/104-smartdns-expired-cache-config.patch" || return 1
+    # Only install reviewed backports after validating the pinned archive recipe.
+    local patch_name
+    for patch_name in \
+        100-smartdns-optimize.patch \
+        101-smartdns-shutdown-order.patch \
+        102-smartdns-dhcp-option.patch \
+        103-smartdns-serve-expired-no.patch \
+        104-smartdns-expired-cache-config.patch \
+        105-smartdns-domain-compression.patch \
+        106-smartdns-mdns-query-end.patch \
+        107-smartdns-duplicate-plugin.patch
+    do
+        install -Dm644 "$BASE_PATH/patches/$patch_name" "$SMARTDNS_DIR/patches/$patch_name" || return 1
+    done
     sed -i '/define Build\/Compile\/smartdns-ui/,/endef/s/CC=\$(TARGET_CC)/CC="\$(TARGET_CC_NOCACHE)"/' "$SMARTDNS_DIR/Makefile" || return 1
 
     echo "正在更新 luci-app-smartdns..."

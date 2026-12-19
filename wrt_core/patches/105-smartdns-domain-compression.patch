@@ -1,0 +1,20 @@
+From deb4840d3cc7cfc87435b5607556d4a99c935ba8 Mon Sep 17 00:00:00 2001
+Subject: [PATCH] dns: do not compress a name to another name with the same hash
+
+Origin: https://github.com/pymumu/smartdns/commit/deb4840d3cc7cfc87435b5607556d4a99c935ba8
+Backported to pinned core 136c0c2690138d6dedd8b520281aafe49112643f.
+
+--- a/src/dns.c
++++ b/src/dns.c
+@@ -320,7 +320,11 @@
+ 			return -1;
+ 		}
+ 
++		if (strncmp(domain_check, domain, DNS_MAX_CNAME_LEN) != 0) {
++			continue;
++		}
++
+ 		return dict->names[i].pos;
+ 	}
+ 
+ 	_dns_add_domain_dict(context, hash, context->ptr - 1 - context->data);

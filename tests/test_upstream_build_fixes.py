@@ -10,7 +10,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 BASH = os.environ.get("BASH") or shutil.which("bash")
 NETCONTROL_FIXTURE = ROOT / "tests/fixtures/netcontrol/61364846"
-S20M_CORE = "ec9ef10efc65da1e6d1de4e2c043c0e13d08eed8"
+S20M_CORE = "c377f2a9263b499a6656a290481e19a9824629ea"
 FORTIFY_PATCH = "003-stdio.h-ignore-Wformat-nonliteral-in-snprintf-and-sp.patch"
 
 
@@ -25,6 +25,51 @@ class UpstreamBuildFixes(unittest.TestCase):
                            BASE_PATH=(ROOT / "wrt_core").as_posix(), LC_ALL="C")
         return subprocess.run([BASH, "--noprofile", "--norc", "-c", source, "upstream-fix", *map(str, arguments)],
                               cwd=ROOT, env=environment, capture_output=True, text=True, timeout=30)
+
+    def test_preview_from_unrelated_directory_uses_script_repository(self):
+        result = self.shell('cd "$BUILD_DIR" && bash "$BASE_PATH/../build.sh" x64_immwrt config_preview')
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("Device: x64_immwrt", result.stdout)
+        self.assertEqual(list(self.build.iterdir()), [])
+
+    def test_dnsmasq_conversion_is_build_local_and_repeatable(self):
+        target = self.build / "include/target.mk"
+        target.parent.mkdir()
+        target.write_text("DEFAULT_PACKAGES := dnsmasq dnsmasq-full dnsmasq-extra\n")
+        other = self.build / "other/include/target.mk"
+        other.parent.mkdir(parents=True)
+        other.write_text("DEFAULT_PACKAGES := dnsmasq\n")
+        result = self.shell('source "$BASE_PATH/modules/target_fixes.sh"; cd "$BUILD_DIR/other"; '
+                            'change_dnsmasq2full && change_dnsmasq2full')
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(target.read_text(), "DEFAULT_PACKAGES := dnsmasq-full dnsmasq-full dnsmasq-extra\n")
+        self.assertEqual(other.read_text(), "DEFAULT_PACKAGES := dnsmasq\n")
+
+    def test_ath11k_partial_download_is_not_installed(self):
+        target = self.build / "package/firmware/ath11k-firmware/Makefile"
+        target.parent.mkdir(parents=True)
+        target.write_text("existing\n")
+        script = r'''
+source "$BASE_PATH/modules/target_fixes.sh"
+BASE_PATH="$BUILD_DIR/private"
+mkdir -p "$BASE_PATH/patches"
+status=$1
+curl_retry() { printf 'replacement\n' > "$3"; return "$status"; }
+update_ath11k_fw
+'''
+        for status in (1, 0):
+            result = self.shell(script, str(status))
+            self.assertEqual(result.returncode, status, result.stdout + result.stderr)
+            self.assertEqual(target.read_text(), "existing\n" if status else "replacement\n")
+            self.assertEqual(list(target.parent.iterdir()), [target])
+            self.assertEqual(list((self.build / "private/patches").iterdir()), [])
+
+    def test_use_native_irq_scripts_and_require_mount_tools_on_storage_profiles(self):
+        self.assertNotIn("update_affinity_script", (ROOT / "wrt_core/update.sh").read_text())
+        for ini in (ROOT / "wrt_core/compilecfg").glob("*.ini"):
+            lines = (ROOT / "wrt_core/deconfig" / (ini.stem + ".config")).read_text().splitlines()
+            if "CONFIG_PACKAGE_kmod-usb-storage=y" in lines or "CONFIG_PACKAGE_luci-app-emmc-health=y" in lines:
+                self.assertIn("CONFIG_PACKAGE_block-mount=y", lines, ini.stem)
 
     def test_s20m_fortify_backport_preserves_existing_toolchain_patches(self):
         patches = self.build / "toolchain/fortify-headers/patches"
@@ -281,7 +326,7 @@ install_custom_feed
             with self.subTest(alias=suffix):
                 result = self.shell(script, donor.as_uri(), reviewed,
                                     "https://github.com/padavanonly/immortalwrt-mt798x-6.6" + suffix,
-                                    "ec9ef10efc65da1e6d1de4e2c043c0e13d08eed8")
+                                    "c377f2a9263b499a6656a290481e19a9824629ea")
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 package = self.build / "feeds/custom_feed/luci-app-netcontrol"
                 self.assertTrue((package / "Makefile").is_file(),
@@ -305,7 +350,7 @@ install_custom_feed
         (self.build / "indexed").unlink()
         result = self.shell(script, donor.as_uri(), "0" * 40,
                             "https://github.com/padavanonly/immortalwrt-mt798x-6.6.git",
-                            "ec9ef10efc65da1e6d1de4e2c043c0e13d08eed8")
+                            "c377f2a9263b499a6656a290481e19a9824629ea")
         self.assertNotEqual(result.returncode, 0)
         self.assertFalse((self.build / "indexed").exists(), "a missing pin reached feed indexing")
         self.assertFalse((self.build / "custom_feed/luci-app-netcontrol").exists())
