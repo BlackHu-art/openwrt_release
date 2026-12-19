@@ -1,15 +1,17 @@
-## 修复与改进
+## 更新内容
 
-- 修复提示条遮挡下拉菜单、表格下拉选项显示不完整的问题（#740、#741）。
-- 适配新版 LuCI 仪表盘，修复布局及组件配置交互（#742）。
-- 改善 Firefox ESR 的主题切换、组合控件、下拉菜单及端口统计显示（#739）。
-- 增加视频背景播放/暂停与键盘跳转导航，优化实时图表更新性能。
+- 恢复手机端页眉和侧栏选中项的白色文字与图标。使用较浅的主题色时，自动加深背景以保持文字清晰（[#751](https://github.com/jerrykuku/luci-theme-argon/issues/751)）。
+- 修复手机端状态总览中 NSS 负载和温度读数被截断的问题。空间不足时，最小值、平均值和最大值分行显示，每个标签与对应数值保持在一起（[#752](https://github.com/jerrykuku/luci-theme-argon/issues/752)）。
+- 修复浅色模式下 OpenClash 主按钮和选中标签页显示黑字的问题，统一使用白色文字（[#753](https://github.com/jerrykuku/luci-theme-argon/issues/753)）。
 
-## Fixes and improvements
+## What changed
 
-- Fix inline alerts obscuring dropdowns and clipped dropdown options in tables (#740, #741).
-- Support newer LuCI dashboard layouts and configurable widget interactions (#742).
-- Improve Firefox ESR appearance controls, joined inputs, dropdowns and port statistics (#739).
-- Add background video playback controls and a keyboard skip link, and reduce realtime chart layout work.
+- Restore white text and icons in the mobile header and on selected sidebar items. Light accent backgrounds now darken automatically to keep text readable ([#751](https://github.com/jerrykuku/luci-theme-argon/issues/751)).
+- Prevent NSS load and temperature readings from being clipped on narrow screens. The status overview now puts minimum, average and maximum readings on separate lines when space is limited, keeping each label with its value ([#752](https://github.com/jerrykuku/luci-theme-argon/issues/752)).
+- Restore white text on OpenClash primary buttons and selected tabs in light mode ([#753](https://github.com/jerrykuku/luci-theme-argon/issues/753)).
 
-v3.1.0 及以上可在线升级。安装说明：[中文](https://github.com/jerrykuku/luci-theme-argon/blob/v3.1.4/README_ZH.md#安装) · [English](https://github.com/jerrykuku/luci-theme-argon/blob/v3.1.4/README.md#install)
+使用 v3.1.0 或更高版本的用户可在 **系统 → Argon 主题设置 → 主题更新** 中检查并安装本版。
+
+From v3.1.0 or later, open **System → Argon Config → Theme updates** to check for and install this release.
+
+[中文安装说明](https://github.com/jerrykuku/luci-theme-argon/blob/v3.2.2/README_ZH.md#安装) · [English installation guide](https://github.com/jerrykuku/luci-theme-argon/blob/v3.2.2/README.md#install)

@@ -9,7 +9,7 @@ const ucode = process.env.UCODE_BIN || 'ucode';
 const args = ['-L', path.join(path.dirname(ucode), '*.so'), '-L', path.resolve(__dirname, '../root/usr/share/ucode/*.uc')];
 function evaluate(expression, values) {
 	return JSON.parse(execFileSync(ucode, [...args, '-Dvalues=' + JSON.stringify(values), '-e',
-		'import { dark_palette, normalize_hex, appearance_modes } from "luci.argon-palette"; print(sprintf("%J", ' + expression + '));'], { encoding: 'utf8' }));
+		'import { accent_fill, dark_palette, normalize_hex, appearance_modes } from "luci.argon-palette"; print(sprintf("%J", ' + expression + '));'], { encoding: 'utf8' }));
 }
 
 // Independently measure the final, quantized sRGB values emitted to the page.
@@ -27,11 +27,15 @@ test('generated dark roles remain readable across saturated, neutral and extreme
 	for (let n = 0; n < 80; n++) seeds.push('#' + ((n * 104729 + 139967) % 0x1000000).toString(16).padStart(6, '0'));
 	const palettes = evaluate('map(values, color => [dark_palette(color, false), dark_palette(color, true)])', seeds);
 	palettes.forEach((variants, index) => variants.forEach((p, custom) => {
-		for (const role of ['primary', 'on_primary', 'link', 'focus', 'control_focus', 'progress', 'selected', 'hover'])
+		for (const role of ['primary', 'accent_fill', 'link', 'focus', 'control_focus', 'progress', 'selected', 'hover'])
 			assert.match(p[role], /^#[0-9a-f]{6}$/, role);
-		assert.ok(contrast(p.on_primary, p.primary) >= 4.5, 'button text ' + seeds[index]);
-		if (custom) assert.equal(p.primary, seeds[index]);
-		else assert.ok(contrast('#ffffff', p.primary) >= 4.6);
+		assert.ok(contrast('#ffffff', p.accent_fill) >= 4.5, 'white on accent from ' + seeds[index]);
+		if (custom) {
+			assert.equal(p.primary, seeds[index]);
+		} else {
+			assert.equal(p.accent_fill, p.primary);
+			assert.ok(contrast('#ffffff', p.primary) >= 4.6);
+		}
 		for (const surface of ['#181819', '#1e1e1e', '#252526', '#2d2d2d', '#333333', p.selected, p.hover])
 			assert.ok(contrast(p.link, surface) >= 4.5, 'link on ' + surface + ' from ' + seeds[index]);
 		assert.ok(contrast(p.focus, '#333333') >= 3);
@@ -46,6 +50,16 @@ test('generated dark roles remain readable across saturated, neutral and extreme
 	for (const index of [0, 1, 10]) for (const role of ['primary', 'link', 'focus', 'control_focus', 'progress', 'selected', 'hover']) {
 		const rgb = palettes[index][0][role].slice(1).match(/../g);
 		assert.equal(new Set(rgb).size, 1, 'neutral gained a hue');
+	}
+});
+
+test('accent fills keep white readable and preserve colors that already meet 4.5:1', () => {
+	const colors = ['#5e72e4', '#fc0', '#fff', '#000', '#777', '#345', '#FF0000', '#00ff00', '#0000ff'];
+	const pairs = evaluate('map(values, c => [normalize_hex(c), accent_fill(c)])', colors);
+	for (const [primary, fill] of pairs) {
+		assert.ok(contrast('#ffffff', fill) >= 4.5, primary);
+		if (contrast('#ffffff', primary) >= 4.5)
+			assert.equal(fill, primary);
 	}
 });
 
