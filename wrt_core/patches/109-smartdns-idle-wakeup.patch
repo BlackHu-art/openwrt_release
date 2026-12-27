@@ -5,10 +5,11 @@ Origin: https://github.com/smartdns/smartdns/commit/e42a44a83cb96f46abbcaeed17d9
 Backported to pinned core 136c0c2690138d6dedd8b520281aafe49112643f.
 
 diff --git a/src/dns_client/dns_client.c b/src/dns_client/dns_client.c
-index ea2382f..ef4e57c 100644
+index 446eba6..b8a7b3e 100644
 --- a/src/dns_client/dns_client.c
 +++ b/src/dns_client/dns_client.c
-@@ -659,6 +659,11 @@ static void *_dns_client_work(void *arg)
+@@ -651,8 +651,13 @@ static void *_dns_client_work(void *arg)
+ 			struct epoll_event *event = &events[i];
  			struct dns_server_info *server_info = (struct dns_server_info *)event->data.ptr;
  			if (event->data.fd == client.fd_wakeup) {
  				_dns_client_clear_wakeup_event();
@@ -20,11 +21,13 @@ index ea2382f..ef4e57c 100644
  				continue;
  			}
  
+ 			if (server_info == NULL) {
 diff --git a/src/dns_server/dns_server.c b/src/dns_server/dns_server.c
-index c320475..a7a9cb4 100644
+index 26f5865..8158a6f 100644
 --- a/src/dns_server/dns_server.c
 +++ b/src/dns_server/dns_server.c
-@@ -828,5 +828,10 @@ int dns_server_run(void)
+@@ -778,8 +778,13 @@ int dns_server_run(void)
+ 			if (unlikely(event->data.fd == server.event_fd)) {
  				uint64_t value;
  				int unused __attribute__((unused));
  				unused = read(server.event_fd, &value, sizeof(uint64_t));
@@ -35,3 +38,5 @@ index c320475..a7a9cb4 100644
 +				expect_time = start_time + (msec + 1) * sleep;
  				continue;
  			}
+ 
+ 			if (unlikely(event->data.fd == server.local_addr_cache.fd_netlink)) {

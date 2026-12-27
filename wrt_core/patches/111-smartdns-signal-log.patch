@@ -5,7 +5,7 @@ Origin: https://github.com/smartdns/smartdns/commit/d23cc930c663b345ffa37ca5805e
 Backported to pinned core 136c0c2690138d6dedd8b520281aafe49112643f.
 
 diff --git a/src/smartdns.c b/src/smartdns.c
-index 04421b9..75817f1 100644
+index 491959c..98b5adf 100644
 --- a/src/smartdns.c
 +++ b/src/smartdns.c
 @@ -61,6 +61,7 @@ typedef enum {
@@ -16,7 +16,7 @@ index 04421b9..75817f1 100644
  
  static void _help(void)
  {
-@@ -755,7 +756,8 @@ static void _smartdns_exit(void)
+@@ -727,7 +728,8 @@ static void _smartdns_exit(void)
  
  static void _sig_exit(int signo)
  {
@@ -26,7 +26,7 @@ index 04421b9..75817f1 100644
  	dns_server_stop();
  }
  
-@@ -1322,6 +1324,9 @@ int smartdns_main(int argc, char *argv[])
+@@ -1291,6 +1293,9 @@ int smartdns_main(int argc, char *argv[])
  
  	smartdns_test_notify(1);
  	ret = _smartdns_run();

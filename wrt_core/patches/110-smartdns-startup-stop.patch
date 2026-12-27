@@ -5,10 +5,10 @@ Origin: https://github.com/smartdns/smartdns/commit/30f65fe5a5645b10d8fb75f4993e
 Backported to pinned core 136c0c2690138d6dedd8b520281aafe49112643f.
 
 diff --git a/src/dns_server/dns_server.c b/src/dns_server/dns_server.c
-index a7a9cb4..d6cda2d 100644
+index 8158a6f..159d6cd 100644
 --- a/src/dns_server/dns_server.c
 +++ b/src/dns_server/dns_server.c
-@@ -68,12 +68,19 @@
+@@ -67,12 +67,19 @@
  #include <sys/eventfd.h>
  
  static int is_server_init;
@@ -28,7 +28,7 @@ index a7a9cb4..d6cda2d 100644
  	unused = write(server.event_fd, &u, sizeof(u));
  }
  
-@@ -961,6 +968,10 @@ int dns_server_init(void)
+@@ -903,6 +910,10 @@ int dns_server_init(void)
  
  	server.epoll_fd = epollfd;
  	atomic_set(&server.run, 1);
@@ -39,7 +39,7 @@ index a7a9cb4..d6cda2d 100644
  
  	if (dns_server_start() != 0) {
  		tlog(TLOG_ERROR, "start service failed.\n");
-@@ -1008,8 +1019,15 @@ errout:
+@@ -949,8 +960,15 @@ errout:
  	return -1;
  }
  
@@ -55,26 +55,6 @@ index a7a9cb4..d6cda2d 100644
  	atomic_set(&server.run, 0);
  	_dns_server_wakeup_thread();
  }
-diff --git a/src/smartdns.c b/src/smartdns.c
-index 02ab8ca..04421b9 100644
---- a/src/smartdns.c
-+++ b/src/smartdns.c
-@@ -1235,6 +1235,7 @@ int smartdns_main(int argc, char *argv[])
- 	tlog_set_early_printf(1, 1, 1);
- 	tlog_reg_early_printf_output_callback(_smartdns_tlog_output_syslog_callback, 1, NULL);
- 
-+	dns_server_prepare_start();
- 	ret = dns_server_load_conf(config_file);
- 	if (ret != 0) {
- 		fprintf(stderr, "load config failed.\n");
-@@ -1351,6 +1352,7 @@ int smartdns_server_run(const char *config_file)
- {
- 	int ret = -1;
- 
-+	dns_server_prepare_start();
- 	ret = dns_server_load_conf(config_file);
- 	if (ret != 0) {
- 		fprintf(stderr, "load config failed.\n");
 diff --git a/src/include/smartdns/dns_server.h b/src/include/smartdns/dns_server.h
 index 6d5b4fd..7d0d503 100644
 --- a/src/include/smartdns/dns_server.h
@@ -88,3 +68,23 @@ index 6d5b4fd..7d0d503 100644
  int dns_server_run(void);
  
  int dns_server_start(void);
+diff --git a/src/smartdns.c b/src/smartdns.c
+index f2a9c4d..491959c 100644
+--- a/src/smartdns.c
++++ b/src/smartdns.c
+@@ -1204,6 +1204,7 @@ int smartdns_main(int argc, char *argv[])
+ 	tlog_set_early_printf(1, 1, 1);
+ 	tlog_reg_early_printf_output_callback(_smartdns_tlog_output_syslog_callback, 1, NULL);
+ 
++	dns_server_prepare_start();
+ 	ret = dns_server_load_conf(config_file);
+ 	if (ret != 0) {
+ 		fprintf(stderr, "load config failed.\n");
+@@ -1320,6 +1321,7 @@ int smartdns_server_run(const char *config_file)
+ {
+ 	int ret = -1;
+ 
++	dns_server_prepare_start();
+ 	ret = dns_server_load_conf(config_file);
+ 	if (ret != 0) {
+ 		fprintf(stderr, "load config failed.\n");

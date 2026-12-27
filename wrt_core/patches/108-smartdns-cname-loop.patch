@@ -5,10 +5,10 @@ Origin: https://github.com/smartdns/smartdns/commit/9d9d8db3daf801a841897bf14f0c
 Backported to pinned core 136c0c2690138d6dedd8b520281aafe49112643f.
 
 diff --git a/src/dns_server/cname.c b/src/dns_server/cname.c
-index ecc148b..225ca7c 100644
+index 957fcbd..7fa9b71 100644
 --- a/src/dns_server/cname.c
 +++ b/src/dns_server/cname.c
-@@ -284,6 +284,22 @@ int _dns_server_process_cname(struct dns_request *request)
+@@ -145,6 +145,22 @@ int _dns_server_process_cname(struct dns_request *request)
  		goto out;
  	}
  

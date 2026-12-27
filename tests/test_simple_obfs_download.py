@@ -6,6 +6,7 @@ variables and the package compilation targets are shimmed; download.mk, both
 download programs, the fw876 recipe, Git clones, tar, xz, and hashes are real.
 """
 import hashlib
+from http.client import IncompleteRead
 import importlib.util
 import io
 import json
@@ -17,7 +18,10 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import unittest
+from unittest import mock
+import urllib.error
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -172,9 +176,30 @@ def verify_payload(path, expected):
         raise AssertionError('Downloaded payload differs from the pinned Git objects')
 
 
-def setup_framework(build):
-    for relative, expected in FRAMEWORK_FILES.items():
-        data = urllib.request.urlopen(FRAMEWORK_URL + relative, timeout=45).read()
+def fetch_framework_file(url):
+    """Retry temporary transport failures only. The caller checks the pinned hash."""
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(url, timeout=45) as response:
+                return response.read()
+        except (urllib.error.URLError, TimeoutError, ConnectionError, IncompleteRead) as error:
+            if isinstance(error, urllib.error.HTTPError):
+                error.close()
+                if error.code not in (408, 429, 500, 502, 503, 504):
+                    raise
+            elif isinstance(error, urllib.error.URLError) and not isinstance(
+                    error.reason, (TimeoutError, ConnectionError)):
+                raise
+            if attempt == 2:
+                raise
+            delay = 2 ** attempt
+            print(f'Framework download failed ({error}), retrying {url} in {delay}s', file=sys.stderr)
+            time.sleep(delay)
+
+
+def setup_framework(build, url=FRAMEWORK_URL, files=FRAMEWORK_FILES):
+    for relative, expected in files.items():
+        data = fetch_framework_file(url + relative)
         if hashlib.sha256(data).hexdigest() != expected:
             raise AssertionError('Download framework drift: ' + relative)
         path = build / relative
@@ -217,6 +242,58 @@ data = pathlib.Path(sys.argv[2]).read_bytes() if len(sys.argv) > 2 else sys.stdi
 print(hashlib.new(sys.argv[1], data).hexdigest())
 ''')
     (build / 'scripts/mkhash').chmod(0o755)
+
+
+class FrameworkFetchTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.build = Path(temporary.name)
+        self.files = {'include/download.mk': b'fixture\n', 'scripts/projectsmirrors.json': b'{}'}
+        checksums = {name: hashlib.sha256(data).hexdigest() for name, data in self.files.items()}
+        patcher = mock.patch.dict(FRAMEWORK_FILES, checksums, clear=True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.url = FRAMEWORK_URL + 'include/download.mk'
+
+    def run_setup(self, responses):
+        with mock.patch('time.sleep'), mock.patch('urllib.request.urlopen', side_effect=responses), \
+                mock.patch('sys.stderr', new_callable=io.StringIO):
+            setup_framework(self.build)
+
+    def test_temporary_overload_retries_the_same_pinned_file(self):
+        requests = []
+
+        def fetch(url, timeout):
+            requests.append(url)
+            if len(requests) == 1:
+                raise urllib.error.HTTPError(url, 503, 'Backend.max_conn reached', {}, None)
+            return io.BytesIO(self.files[url.removeprefix(FRAMEWORK_URL)])
+
+        try:
+            self.run_setup(fetch)
+        except urllib.error.HTTPError as exc:
+            self.fail(f'A temporary {exc.code} aborted framework preparation')
+        self.assertEqual(requests, [self.url, self.url, FRAMEWORK_URL + 'scripts/projectsmirrors.json'])
+        self.assertEqual((self.build / 'include/download.mk').read_bytes(), b'fixture\n')
+
+    def test_a_permanent_http_error_never_uses_a_second_response(self):
+        with self.assertRaises(urllib.error.HTTPError) as error:
+            self.run_setup([urllib.error.HTTPError(self.url, 404, 'Missing', {}, None)])
+        self.assertEqual(error.exception.code, 404)
+        self.assertFalse((self.build / 'include/download.mk').exists())
+
+    def test_retries_stop_after_three_attempts(self):
+        with self.assertRaises(urllib.error.HTTPError) as error:
+            self.run_setup([urllib.error.HTTPError(self.url, code, 'busy', {}, None)
+                            for code in (503, 502, 504)])
+        self.assertEqual(error.exception.code, 504)
+        self.assertFalse((self.build / 'include/download.mk').exists())
+
+    def test_mismatched_content_after_retry_is_never_written(self):
+        with self.assertRaisesRegex(AssertionError, 'framework drift'):
+            self.run_setup([TimeoutError(), io.BytesIO(b'changed')])
+        self.assertFalse((self.build / 'include/download.mk').exists())
 
 
 @unittest.skipUnless(REQUIRED, 'actual source download is required by the Linux CI gate')

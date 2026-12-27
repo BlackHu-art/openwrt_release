@@ -20,7 +20,7 @@ import sys
 import tarfile
 import tempfile
 import unittest
-import urllib.request
+from unittest import mock
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -85,17 +85,10 @@ def make_available():
 def setup_recipe(build, network=False, core="legacy"):
     """Use real download rules, leaving compilation and Rust outside this test."""
     if network:
-        framework.setup_framework(build)
         if core == "25.12":
-            for relative, expected in MODERN_FILES.items():
-                data = urllib.request.urlopen(MODERN_URL + relative, timeout=45).read()
-                if hashlib.sha256(data).hexdigest() != expected:
-                    raise AssertionError('Modern SmartDNS framework drift: ' + relative)
-                (build / relative).write_bytes(data)
-            mirrors = build / 'scripts/projectsmirrors.json'
-            catalog = json.loads(mirrors.read_text())
-            catalog['@IMMORTALWRT'] = catalog['@OPENWRT'] = []
-            mirrors.write_text(json.dumps(catalog))
+            framework.setup_framework(build, MODERN_URL, MODERN_FILES)
+        else:
+            framework.setup_framework(build)
     else:
         fixture = FIXTURE if core == "legacy" else FIXTURE.parents[1] / '000a4e74/download.mk'
         data = fixture.read_bytes()
@@ -228,6 +221,24 @@ def verify_payload(path, expected):
                 raise AssertionError('Unexpected archive metadata: ' + item.name)
     if actual != expected:
         raise AssertionError('Downloaded WebUI payload differs from pinned Git objects')
+
+
+class SmartDnsFrameworkSelection(unittest.TestCase):
+    def test_modern_setup_never_downloads_and_overwrites_the_legacy_files(self):
+        files = {'include/download.mk': b'modern\n', 'scripts/projectsmirrors.json': b'{}'}
+        checksums = {name: hashlib.sha256(data).hexdigest() for name, data in files.items()}
+
+        def fetch(url, timeout):
+            self.assertTrue(url.startswith(MODERN_URL), url)
+            return io.BytesIO(files[url.removeprefix(MODERN_URL)])
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(MODERN_FILES, checksums, clear=True), \
+                mock.patch('urllib.request.urlopen', side_effect=fetch):
+            build = Path(tmp)
+            setup_recipe(build, network=True, core='25.12')
+            self.assertEqual((build / 'include/download.mk').read_bytes(), b'modern\n')
+            self.assertEqual(json.loads((build / 'scripts/projectsmirrors.json').read_text()),
+                             {'@OPENWRT': [], '@IMMORTALWRT': []})
 
 
 @unittest.skipUnless(make_available(), 'GNU make and Bash are needed for download recipe expansion')
