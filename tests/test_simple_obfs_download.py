@@ -178,9 +178,10 @@ def verify_payload(path, expected):
 
 def fetch_framework_file(url):
     """Retry temporary transport failures only. The caller checks the pinned hash."""
+    request = url
     for attempt in range(3):
         try:
-            with urllib.request.urlopen(url, timeout=45) as response:
+            with urllib.request.urlopen(request, timeout=45) as response:
                 return response.read()
         except (urllib.error.URLError, TimeoutError, ConnectionError, IncompleteRead) as error:
             if isinstance(error, urllib.error.HTTPError):
@@ -192,8 +193,16 @@ def fetch_framework_file(url):
                 raise
             if attempt == 2:
                 raise
+            # A busy raw.githubusercontent.com backend can reject every retry.
+            # Fetch the same blob via the Contents API on the last attempt.
+            if attempt == 1:
+                owner, repo, revision, path = url.removeprefix('https://raw.githubusercontent.com/').split('/', 3)
+                request = urllib.request.Request(
+                    f'https://api.github.com/repos/{owner}/{repo}/contents/{path}?ref={revision}',
+                    headers={'Accept': 'application/vnd.github.raw+json'})
             delay = 2 ** attempt
-            print(f'Framework download failed ({error}), retrying {url} in {delay}s', file=sys.stderr)
+            target = request if isinstance(request, str) else request.full_url
+            print(f'Framework download failed ({error}), retrying {target} in {delay}s', file=sys.stderr)
             time.sleep(delay)
 
 
@@ -277,6 +286,26 @@ class FrameworkFetchTests(unittest.TestCase):
         self.assertEqual(requests, [self.url, self.url, FRAMEWORK_URL + 'scripts/projectsmirrors.json'])
         self.assertEqual((self.build / 'include/download.mk').read_bytes(), b'fixture\n')
 
+    def test_persistent_overload_uses_contents_api_at_same_revision(self):
+        calls = []
+
+        def fetch(request, timeout):
+            calls.append(request)
+            if len(calls) < 3:
+                raise urllib.error.HTTPError(self.url, 503, 'Busy', {}, None)
+            if len(calls) == 3:
+                self.assertIsInstance(request, urllib.request.Request)
+                self.assertEqual(request.full_url,
+                                 'https://api.github.com/repos/VIKINGYFY/immortalwrt/contents/'
+                                 'include/download.mk?ref=' + FRAMEWORK_COMMIT)
+                self.assertEqual(request.get_header('Accept'), 'application/vnd.github.raw+json')
+                return io.BytesIO(self.files['include/download.mk'])
+            return io.BytesIO(self.files[request.removeprefix(FRAMEWORK_URL)])
+
+        self.run_setup(fetch)
+        self.assertEqual(calls[:2], [self.url, self.url])
+        self.assertEqual((self.build / 'include/download.mk').read_bytes(), b'fixture\n')
+
     def test_a_permanent_http_error_never_uses_a_second_response(self):
         with self.assertRaises(urllib.error.HTTPError) as error:
             self.run_setup([urllib.error.HTTPError(self.url, 404, 'Missing', {}, None)])
@@ -292,7 +321,7 @@ class FrameworkFetchTests(unittest.TestCase):
 
     def test_mismatched_content_after_retry_is_never_written(self):
         with self.assertRaisesRegex(AssertionError, 'framework drift'):
-            self.run_setup([TimeoutError(), io.BytesIO(b'changed')])
+            self.run_setup([TimeoutError(), ConnectionResetError(), io.BytesIO(b'changed')])
         self.assertFalse((self.build / 'include/download.mk').exists())
 
 

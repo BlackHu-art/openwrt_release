@@ -45,6 +45,8 @@ gzip。这个门禁会下载并验证与既有 simple-obfs 回归相同的固定
 本轮回归使用 LiBwrt `9a3d1a960d4bf751933c377cf7f2197e4f060a30`。下载脚本未变，镜像清单移除失效的内核镜像，已经重新核对该文件校验值。
 测试中 `MODERN_FILES` 同时固定此底座的 `scripts/download.pl`、`dl_github_archive.py` 和
 `projectsmirrors.json` 的完整 SHA-256；真实网络门禁获取这些文件并校验后使用。
+
+两套框架均先从 GitHub 原始文件地址下载。连续两次临时故障后，最后一次通过 GitHub Contents API 读取相同仓库、提交和文件路径。返回内容必须通过相同的 SHA-256 校验。404 或校验失败会直接中止。
 下载程序仍是上游实现，仅在临时镜像清单中清空公共镜像，避免命中旧缓存遮蔽实际来源。
 
 核心采用 [上游已合并的 codeload 获取方式](https://github.com/pymumu/openwrt-smartdns/commit/1db3543cfaa397cd1115b0479416f73062711a63)，

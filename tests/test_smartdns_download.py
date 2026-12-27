@@ -21,6 +21,7 @@ import tarfile
 import tempfile
 import unittest
 from unittest import mock
+from urllib.request import Request
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -224,6 +225,17 @@ def verify_payload(path, expected):
 
 
 class SmartDnsFrameworkSelection(unittest.TestCase):
+    def test_modern_fallback_keeps_libwrt_repository_and_commit(self):
+        with mock.patch('urllib.request.urlopen', side_effect=[
+                TimeoutError(), TimeoutError(), io.BytesIO(b'fixture')]) as fetch, \
+                mock.patch('time.sleep'), mock.patch('sys.stderr', new_callable=io.StringIO):
+            self.assertEqual(framework.fetch_framework_file(MODERN_URL + 'scripts/download.pl'), b'fixture')
+        request = fetch.call_args.args[0]
+        self.assertIsInstance(request, Request)
+        self.assertEqual(request.full_url,
+                         'https://api.github.com/repos/LiBwrt/openwrt-6.x/contents/scripts/download.pl?ref='
+                         + MODERN_COMMIT)
+
     def test_modern_setup_never_downloads_and_overwrites_the_legacy_files(self):
         files = {'include/download.mk': b'modern\n', 'scripts/projectsmirrors.json': b'{}'}
         checksums = {name: hashlib.sha256(data).hexdigest() for name, data in files.items()}
