@@ -44,14 +44,15 @@ def prepare_for_core(text, core):
         raise ValueError("Incomplete native Rust support in the selected core")
     if re.search(r"^\s*(?:define\s+)?Build/Compile\b", text, re.M):
         raise ValueError("Review QuickFile's new compile hook before adapting Rust")
-    # QuickFile ships Cargo.lock without vendor/. Resolve only locked crates
-    # into the same Cargo home, then use the core's normal offline compilation.
+    # QuickFile ships Cargo.lock without vendor/. A target-filtered fetch
+    # misses core_detect on arm64. Fetch the full lockfile in the same Cargo
+    # home, then let the core compile only the requested target offline.
     replacements = (
         ("PKG_BUILD_DEPENDS:=rust/host\n", ""),
         ("include $(TOPDIR)/feeds/packages/lang/rust/rust-package.mk\n",
          "include $(INCLUDE_DIR)/rust-package.mk\n\n"
          "define Build/Compile\n"
-         '\t+cd "$(PKG_BUILD_DIR)" && $(CARGO_PKG_VARS) $(CARGO) fetch --locked --target $(RUSTC_TARGET_ARCH)\n'
+         '\t+cd "$(PKG_BUILD_DIR)" && $(CARGO_HOST_CONFIG_VARS) $(CARGO) fetch --locked\n'
          "\t$(call Build/Compile/Cargo)\n"
          "endef\n"),
         ("DEPENDS:=$(RUST_ARCH_DEPENDS) +liblzma\n", "DEPENDS:=$(RUST_PKG_DEPENDS) +liblzma\n"),

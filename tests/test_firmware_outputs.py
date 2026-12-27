@@ -3,9 +3,11 @@
 import gzip
 import hashlib
 from pathlib import Path
+import struct
 import sys
 import tempfile
 import unittest
+import zlib
 
 import yaml
 
@@ -76,6 +78,32 @@ class FirmwareOutputs(unittest.TestCase):
         path.write_bytes(path.read_bytes()[:-1])
         with self.assertRaises(EOFError):
             outputs.verify_images(model, self.firmware)
+
+    def test_efi_accepts_only_intact_fwtool_signatures_and_preserves_signed_bytes(self):
+        # x86/image/Makefile runs fwtool -S *after* libdeflate-gzip.
+        # It stores the uncomplemented CRC over the stream plus the signature.
+        def signed(stream, signature=b"\x01dtest certificate"):
+            body = stream + signature
+            return body + struct.pack(">4sI4sI", b"FWx0", zlib.crc32(body) ^ 0xffffffff,
+                                      bytes(4), len(signature) + 16)
+
+        raw = gzip.compress(b"complete image" * 5000)
+        for fs in ("squashfs", "ext4"):
+            path = self.firmware / f"immortalwrt-x86-64-generic-{fs}-combined-efi.img.gz"
+            path.write_bytes(signed(raw))
+        outputs.collect("x64_immwrt", self.workspace, None)
+        self.assertEqual(path.read_bytes(), signed(raw))
+        self.assertIn(hashlib.sha256(signed(raw)).hexdigest(), (self.firmware / "sha256sums.txt").read_text())
+        wrong_crc = bytearray(signed(raw))
+        wrong_crc[-17] ^= 1
+        bad_stream = bytearray(raw)
+        bad_stream[-8] ^= 1
+        for malformed in (raw + b"unexpected", wrong_crc, signed(raw)[:-1], signed(raw[:-1]),
+                          signed(bad_stream), signed(raw, b""), signed(raw, bytes(1025)),
+                          signed(raw)[:-4] + bytes(4), signed(gzip.compress(b""))):
+            with self.subTest(size=len(malformed)), self.assertRaises((ValueError, OSError, EOFError, zlib.error)):
+                path.write_bytes(malformed)
+                outputs.verify_images("x64_immwrt", self.firmware)
 
     def test_n1_upload_contains_only_the_packit_image_and_its_checksum(self):
         (self.firmware / "core.manifest").write_text("kernel - 6.18")

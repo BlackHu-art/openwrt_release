@@ -124,7 +124,7 @@ LuCI 界面依赖 luci-nginx 和 quickfile。上游通过 rust/host 编译目标
 
 [新版 ImmortalWrt](https://github.com/immortalwrt/immortalwrt/commit/294c81dd9d5d8d43be5786efd70cd5f8e4a4cf1f) 的 Rust 包要求启用核心工具链，旧软件源规则恰好要求关闭。新版加载旧规则会在生成配置时丢掉 QuickFile。仅当核心的 `RUST_ARCH_DEPENDS` 明确依赖 `@USE_RUST_TOOLCHAIN` 时，适配器才切换到核心的 `rust-package.mk` 和 `RUST_PKG_DEPENDS`，由核心决定标准库依赖。旧核心保留上游配方。
 
-2.0.9 源码有 `Cargo.lock`，未打包依赖源码。构建时先用 `cargo fetch --locked` 为目标架构准备依赖，再沿用核心的离线编译和原始安装规则。首次构建需要能访问 crates.io。检查仍要求已选择的 LuCI 插件出现在最终配置中。
+2.0.9 源码有 `Cargo.lock`，未打包依赖源码。按目标架构过滤会在 N1 构建中漏掉 `core_detect`。先用 `cargo fetch --locked` 取齐锁定的依赖，再由核心按目标架构离线编译，沿用原始安装规则。首次构建需要能访问 crates.io。检查仍要求已选择的 LuCI 插件出现在最终配置中。
 
 ## SSR Plus
 

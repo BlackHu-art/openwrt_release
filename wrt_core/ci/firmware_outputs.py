@@ -8,6 +8,8 @@ import os
 from pathlib import Path
 import re
 import shutil
+import struct
+import zlib
 
 
 CORE = Path(__file__).resolve().parents[1]
@@ -27,6 +29,37 @@ def select_models(selection, core=CORE):
         if not (core / "deconfig" / (model + ".config")).is_file():
             raise ValueError(f"Missing device configuration for {model}")
     return models
+
+
+def verify_efi_image(image):
+    """Check the complete gzip member and the optional OpenWrt fwtool -S trailer."""
+    stream = zlib.decompressobj(16 + zlib.MAX_WBITS)
+    crc = 0
+    size = 0
+    # The x86 generic recipe signs *after* compression. The fwtool trailer
+    # has a 16-byte header at the end, preceded by up to 1024 signature bytes.
+    trailer = struct.Struct(">4sI4sI")
+    limit = 1024 + trailer.size
+    with image.open("rb") as source:
+        while not stream.eof:
+            block = source.read(16 * 1024)
+            if not block:
+                raise EOFError(f"Truncated gzip image {image.name}")
+            size += len(stream.decompress(block))  # includes gzip CRC and length checks
+            crc = zlib.crc32(block[:len(block) - len(stream.unused_data)], crc)
+        tail = stream.unused_data + source.read(limit + 1)
+    if not size:
+        raise ValueError(f"Empty image {image.name}")
+    if not tail:
+        return
+    if not trailer.size < len(tail) <= limit:
+        raise ValueError(f"Invalid fwtool signature length in {image.name}")
+    magic, expected, kind, length = trailer.unpack(tail[-trailer.size:])
+    # fwtool stores the uncomplemented CRC of all bytes before the trailer.
+    # This is a file integrity check, not authentication of the signing key.
+    actual = zlib.crc32(tail[:-trailer.size], crc) ^ 0xffffffff
+    if magic != b"FWx0" or kind != bytes(4) or length != len(tail) or actual != expected:
+        raise ValueError(f"Invalid fwtool signature trailer in {image.name}")
 
 
 def verify_images(model, directory, core=CORE):
@@ -59,7 +92,9 @@ def verify_images(model, directory, core=CORE):
                 raise ValueError(f"Expected one sysupgrade image for {target}, found {len(match)}")
             images.extend(match)
     for image in images:
-        if image.name.endswith(".gz"):
+        if model == "x64_immwrt":
+            verify_efi_image(image)
+        elif image.name.endswith(".gz"):
             with gzip.open(image, "rb") as stream:
                 if not stream.read(1):
                     raise ValueError(f"Empty image {image.name}")

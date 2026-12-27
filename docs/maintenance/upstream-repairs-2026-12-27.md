@@ -28,6 +28,9 @@
 - [AP8220](https://github.com/BlackHu-art/openwrt_release/actions/runs/52101365675/job/161104101849) 和 [红米 AX5](https://github.com/BlackHu-art/openwrt_release/actions/runs/52101365675/job/161104102229) 在环境安装脚本内部下载 padjffs2 时收到 HTTP 503。给子进程指定[临时 curl 配置](../../wrt_core/ci/bootstrap.curlrc)，最多重试 4 次，保留 HTTP 失败检查。回归测试的下载器单独处理临时故障，继续校验文件摘要。
 - [x64 配置检查](https://github.com/BlackHu-art/openwrt_release/actions/runs/52101365675/job/161104102017)发现 QuickFile 被取消选择。新核心默认开启 Rust，旧软件源的编译规则却要求它关闭。对采用[新规则](https://github.com/immortalwrt/immortalwrt/commit/294c81dd9d5d8d43be5786efd70cd5f8e4a4cf1f)的核心，改用自带的 Rust 编译工具和运行库依赖。x64 和 N1 均选择此插件，详见 [QuickFile 适配说明](../plugin-compatibility.md#quickfile-外部源码检查)。
 
+- [N1 补跑](https://github.com/BlackHu-art/openwrt_release/actions/runs/52103701054/job/161118989818)时，按架构取依赖缺少 `core_detect 1.0.0`。现在根据完整的 `Cargo.lock` 准备依赖，只在离线编译阶段指定目标架构。
+- [x64 补跑](https://github.com/BlackHu-art/openwrt_release/actions/runs/52103610270/job/161115863760)中编译成功，普通 gzip 读取器将尾部签名误认成了第二段压缩数据。[上游构建顺序](https://github.com/immortalwrt/immortalwrt/blob/b84931d5b1951dbbf320bb0f5d0c0e8dfbba4948/target/linux/x86/image/Makefile#L141)是先压缩后附加签名。按 [fwtool 格式](https://github.com/openwrt/fwtool/blob/04cd252e4e9394ffacd51f56f1f124abc534f715/fwimage.h)分别校验 gzip 数据和可选的签名记录。保留上传原件，拒绝截断、未知尾部、长度或 CRC 不符的文件。此检查验证文件完整性，未验证签发者身份。
+
 ## 验收
 
 [构建校验](../../wrt_core/ci/firmware_outputs.py)从设备配置读取目标。每个路由器目标都要有升级镜像，京东云 IPQ60xx 每份配置需覆盖四个目标。x64 需有 ext4 和 squashfs 两份 EFI 镜像。N1 仅上传 Packit 打包的单个镜像和校验清单，避免混入原始内核模块。所有 gzip 镜像都会检查到文件尾。

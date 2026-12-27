@@ -35,8 +35,9 @@ class QuickFileSource(unittest.TestCase):
                 "include $(INCLUDE_DIR)/rust-values.mk\n"
                 "PKG_BUILD_DEPENDS += libstd-rust\n"
                 "CARGO:=echo cargo\nCARGO_HOME:=$(TOPDIR)/cargo\n"
-                "CARGO_PKG_VARS=CARGO_HOME=$(CARGO_HOME)\n"
-                "Build/Compile/Cargo=echo cargo install --offline --locked\n")
+                "CARGO_HOST_CONFIG_VARS=CARGO_HOME=$(CARGO_HOME)\n"
+                "CARGO_PKG_VARS=CARGO_BUILD_TARGET=$(RUSTC_TARGET_ARCH) CARGO_HOME=$(CARGO_HOME)\n"
+                "Build/Compile/Cargo=echo cargo install --target $(RUSTC_TARGET_ARCH) --offline --locked\n")
             env = dict(os.environ, BASE_PATH=shell.bash_path(ROOT / "wrt_core"),
                        BUILD_DIR=shell.bash_path(core), TEST_SOURCE=shell.bash_path(src.parent),
                        TEST_PYTHON=Path(sys.executable).as_posix())
@@ -55,6 +56,8 @@ add_quickfile
             recipe = core / "package/emortal/quickfile/quickfile/Makefile"
             content = recipe.read_text()
             self.assertNotIn("rust/host", content)
+            # A target-only fetch misses QuickFile's core_detect dependency on arm64.
+            self.assertIn("$(CARGO_HOST_CONFIG_VARS) $(CARGO) fetch --locked\n", content)
             self.assertIn("include $(INCLUDE_DIR)/rust-package.mk", content)
             self.assertIn("$(RUST_PKG_DEPENDS) +liblzma", content)
             self.assertEqual(content.split("define Package/quickfile/install")[1],
@@ -68,7 +71,7 @@ add_quickfile
                                        cwd=core, capture_output=True, text=True, timeout=15)
                 self.assertEqual(probe.returncode, 0, probe.stderr)
                 self.assertEqual(probe.stdout.strip().splitlines(), [
-                    "libstd-rust", f"cargo fetch --locked --target {arch}", "cargo install --offline --locked"])
+                    "libstd-rust", "cargo fetch --locked", f"cargo install --target {arch} --offline --locked"])
             # A new upstream build hook requires review, not a silent override.
             (src / "Makefile").write_text(ORIGINAL.read_text() + "\ndefine Build/Compile\n\tfalse\nendef\n")
             self.assertNotEqual(prepare().returncode, 0)

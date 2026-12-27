@@ -204,12 +204,9 @@ UPX 复用、Naive CGO 链接参数及增量构建修复后为 `26.10.21-r5`，G
 Passwall1 与 Passwall2 的源码、维护快照和构建入口均已移除；`proxy` 片段不再选择这两个插件。
 iStoreX 的七个组件及 `istore_backend.lua` 兼容文件也改从本地受管输入复制。
 
-QuickFile 仍从外部上游获取，不属于这 30 个受管单元。已核对的 `2.0.8` 使用 Rust 源码包，
-官方归档 SHA-256 与 recipe 一致；旧架构 sed 已失效且静默无改动，并非已证明的编译失败。
-构建已移除旧改写，并用结构检查要求安装目标 Rust 产物；Rust 源码归档仍按上游哈希外部下载。
-具体兼容行为、来源刷新和验证边界见 [插件兼容性说明](docs/plugin-compatibility.md)。
+QuickFile 从外部上游获取，本轮核对的版本为 `2.0.9`。构建时校验源码包，根据固件底座选择 Rust 编译工具，并保留对应硬件的安装规则。详见 [插件兼容性说明](docs/plugin-compatibility.md)。
 
-本轮构建与全部已选插件的上游修复、保留项和验证边界见 [2026-11-21 维护记录](docs/maintenance/upstream-repairs-2026-11-21.md)。
+本轮采用的上游修复、保留项和验证范围见 [2026-12-27 维护记录](docs/maintenance/upstream-repairs-2026-12-27.md)。
 
 ## 8. 项目结构说明
 
