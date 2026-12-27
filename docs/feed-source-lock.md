@@ -40,7 +40,7 @@ cargo-vendor 协议；24.10、25.12 锁定的 packages 也没有这些新接口�
 和 [cargo-vendor 下载方法](https://github.com/immortalwrt/immortalwrt/commit/6362669c096b615a6ec0fa9b2b713aa69560ff8b)，
 因此配套 packages
 [`1b1c520da8b5249c6c902e42bf6685c21c5e4d55`](https://github.com/immortalwrt/packages/commit/1b1c520da8b5249c6c902e42bf6685c21c5e4d55)。
-后续主线已[移除 feed 中的 Rust 工具链](https://github.com/immortalwrt/packages/commit/3a9f8b5d422b2f1f9913b1f4411b22cb9fd12cb4)。当前 QuickFile、SmartDNS 和 shadowsocks-rust 仍需要该路径，故主线保留上述快照。
+后续主线已[移除 feed 中的 Rust 工具链](https://github.com/immortalwrt/packages/commit/3a9f8b5d422b2f1f9913b1f4411b22cb9fd12cb4)。旧平台的 QuickFile、SmartDNS 和 shadowsocks-rust 仍需要该路径，故主线保留上述快照。新核心的 [QuickFile 构建规则](plugin-compatibility.md#quickfile-外部源码检查)会使用核心提供的 Rust 接口。
 维护分支 packages 分别固定为 25.12 的 `d9d90fbce5d96da98e82d631cdc9601fca70882b`
 和 24.10 的 `c9704be2555700c0a887c1be6e6af8266eb7cd26`。
 

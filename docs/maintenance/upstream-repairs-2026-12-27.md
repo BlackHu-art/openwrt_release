@@ -10,7 +10,7 @@
 | 4 份 ImmortalWrt 主线 | [主线对比](https://github.com/immortalwrt/immortalwrt/compare/78eb1c4...b84931d)包含内核 6.18.68、启动阶段 DNS 服务调整、无线和构建工具修复。这个内核版本指源码，N1 最终镜像由 Packit 配套内核。 |
 | 其余 10 份 | 两组 VIKINGYFY、W1701K 和 S20M 的固件提交保持不变。按[来源锁](../../wrt_core/feeds.lock.json)更新适用的管理界面、维护分支软件包和路由软件源。 |
 
-[主线 packages 已移除旧 Rust 工具链](https://github.com/immortalwrt/packages/commit/3a9f8b5d422b2f1f9913b1f4411b22cb9fd12cb4)。QuickFile、SmartDNS 和 shadowsocks-rust 的构建配方仍需旧路径。保留原有两组主线 packages 锁，更新 [Bandix](https://github.com/timsaya/openwrt-bandix/commit/03fb19ca9794b664523977b0121573a813666913) 对新旧路径的兼容。升级主线 packages 前需同时迁移依赖并跑真实索引。
+[主线 packages 已移除旧 Rust 工具链](https://github.com/immortalwrt/packages/commit/3a9f8b5d422b2f1f9913b1f4411b22cb9fd12cb4)。旧平台的 QuickFile、SmartDNS 和 shadowsocks-rust 的构建配方仍需旧路径。保留原有两组主线 packages 锁，更新 [Bandix](https://github.com/timsaya/openwrt-bandix/commit/03fb19ca9794b664523977b0121573a813666913) 对新旧路径的兼容。升级主线 packages 前需同时迁移依赖并跑真实索引。
 
 ## 插件
 
@@ -21,6 +21,12 @@
 - [SmartDNS](../../tests/fixtures/smartdns-download/README.md)更新别名循环处理、空闲唤醒、启动期间停止和退出日志。保留核心 47，固定上次构建时的 LuCI 版本，避免显示当前启动脚本尚不能应用的分组和列表选项。
 
 [项目上游本期 6 个提交](https://github.com/ZqinKing/wrt_release/compare/8df5dc9...c9596d2)中，NetWiz、Passwall、usteer-plus 和针对另一份无线脚本的补丁没有对应入口。本仓库的应用过滤组件已有固定来源、默认关闭及兼容处理，保留这组配套。切换到含内核改造的 OpenAppFilter 需单独验证。
+
+## 全量编译发现的问题
+
+- [首次检查](https://github.com/BlackHu-art/openwrt_release/actions/runs/52100082080)发现 SmartDNS 空闲唤醒补丁无法严格应用。按核心 47 重新生成 4 个补丁，全部 12 个补丁均通过 GNU patch 的零模糊匹配。Linux 检查会编译完整守护进程并核对版本。
+- [AP8220](https://github.com/BlackHu-art/openwrt_release/actions/runs/52101365675/job/161104101849) 和 [红米 AX5](https://github.com/BlackHu-art/openwrt_release/actions/runs/52101365675/job/161104102229) 在环境安装脚本内部下载 padjffs2 时收到 HTTP 503。给子进程指定[临时 curl 配置](../../wrt_core/ci/bootstrap.curlrc)，最多重试 4 次，保留 HTTP 失败检查。回归测试的下载器单独处理临时故障，继续校验文件摘要。
+- [x64 配置检查](https://github.com/BlackHu-art/openwrt_release/actions/runs/52101365675/job/161104102017)发现 QuickFile 被取消选择。新核心默认开启 Rust，旧软件源的编译规则却要求它关闭。对采用[新规则](https://github.com/immortalwrt/immortalwrt/commit/294c81dd9d5d8d43be5786efd70cd5f8e4a4cf1f)的核心，改用自带的 Rust 编译工具和运行库依赖。x64 和 N1 均选择此插件，详见 [QuickFile 适配说明](../plugin-compatibility.md#quickfile-外部源码检查)。
 
 ## 验收
 

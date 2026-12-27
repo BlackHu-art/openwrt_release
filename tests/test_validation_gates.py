@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Contracts that prevent required plugin validation from silently disappearing."""
+from http.server import BaseHTTPRequestHandler, HTTPServer
 import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 
 import yaml
@@ -42,6 +44,48 @@ class ValidationGates(unittest.TestCase):
         environment = dict(self.job.get('env', {}), **steps[regression].get('env', {}))
         for required in ('REQUIRE_XRAY_TEST_CORE', 'REQUIRE_FW876_XRAY_TEST_CORE', 'REQUIRE_SIMPLE_OBFS_DOWNLOAD', 'REQUIRE_SMARTDNS_DOWNLOAD', 'REQUIRE_KCONFIG_CONF', 'OPENCLASH_REQUIRE_RUBY34', 'OPENCLASH_REQUIRE_NODE', 'OPENCLASH_REQUIRE_MIHOMO'):
             self.assertEqual(str(environment.get(required)), '1', required + ' must be enforced')
+
+    def test_bootstrap_nested_curl_retries_503_but_preserves_404_failure(self):
+        # The upstream installer invokes its own curl -fLO for UPX and padjffs2.
+        # Exercise that command on loopback without executing a privileged installer.
+        requests = []
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                requests.append(self.path)
+                if self.path == '/missing.c':
+                    self.send_error(404)
+                elif len(requests) == 1:
+                    self.send_error(503)
+                else:
+                    self.send_response(200)
+                    self.end_headers()
+                    self.wfile.write(b'verified fixture\n')
+
+            def log_message(self, *_):
+                pass
+
+        with HTTPServer(('127.0.0.1', 0), Handler) as server, tempfile.TemporaryDirectory() as tmp:
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                rc = ROOT / 'wrt_core/ci/bootstrap.curlrc'
+                (Path(tmp) / '.curlrc').write_bytes(rc.read_bytes())
+                env = dict(os.environ, CURL_HOME=tmp, NO_PROXY='127.0.0.1', no_proxy='127.0.0.1')
+                for name, expected in [('padjffs2.c', 0), ('missing.c', 22)]:
+                    result = subprocess.run(
+                        ['curl', '-fLO', f'http://127.0.0.1:{server.server_port}/{name}'],
+                        cwd=tmp, env=env, capture_output=True, timeout=20)
+                    self.assertEqual(result.returncode, expected, result.stderr)
+                self.assertEqual(requests, ['/padjffs2.c', '/padjffs2.c', '/missing.c'])
+                self.assertEqual((Path(tmp) / 'padjffs2.c').read_bytes(), b'verified fixture\n')
+                self.assertFalse((Path(tmp) / 'missing.c').exists())
+            finally:
+                server.shutdown()
+                thread.join()
+        setup = (ROOT / 'wrt_core/setup_ci_environment.sh').read_text(encoding='utf-8')
+        self.assertIn('ci/bootstrap.curlrc" "$tmp/.curlrc"', setup)
+        self.assertIn('CURL_HOME="$tmp" TMPDIR="$tmp" bash -e "$tmp/init.sh"', setup)
 
     def test_ci_apt_disables_only_the_unused_microsoft_production_source(self):
         helper = ROOT / 'wrt_core/disable_ci_microsoft_apt.sh'

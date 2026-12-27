@@ -114,17 +114,17 @@ chunk/EOF/CRLF 校验及安装参数双层验证，最后发布三份运行文�
 ## QuickFile 外部源码检查
 
 QuickFile 不在上述 30 个受管单元内，仍从 sbwml/luci-app-quickfile 获取源码。
-当前已核对提交 `13f1a61d962e3a7790f7ab9898543be2ee5835cb` 的核心为 `2.0.8-r1`，
-官方 `quickfile-src-2.0.8.tar.xz` 实测 SHA-256 与 recipe 的
-`05596624c46331418296a86a4f0a457a9b5f8ff2d9bd81e0f4e8cb6a3933b7db` 一致。
-LuCI recipe 依赖 luci-nginx 和 quickfile；核心通过 rust/host、rust-package.mk
-及目标架构规则编译，并安装 `PKG_INSTALL_DIR/bin/quickfile`。
+2026-12-27 核对了 [2.0.9-r1 的配方](https://github.com/sbwml/luci-app-quickfile/blob/ef2ca5d16ad1156539930d8763c3069f6ac4eb12/quickfile/Makefile)。
+官方 `quickfile-src-2.0.9.tar.xz` 实测 SHA-256 为
+`f73204997e3a572f05e303be1cfb7bb82a03bd3a2a5052a9b9d3217a00233f3b`，与配方一致。
+LuCI 界面依赖 luci-nginx 和 quickfile。上游通过 rust/host 编译目标架构的程序，并安装 `PKG_INSTALL_DIR/bin/quickfile`。
 
-旧 `ARCH_PACKAGES` sed 对该 recipe 没有匹配对象，只是静默 no-op，不能作为已证明的
-编译失败根因。现在删除旧架构改写，`quickfile_verify.py` 在候选源码替换已有目录前检查
-Rust 构建和安装结构；不符合该结构的旧预编译 recipe 会被拒绝，失败向调用阶段传播。
-这属于结构检查，不是固定整个上游提交或为未知代码背书；Rust 源码归档仍按 recipe 哈希外部下载。
-固定 fixture 和测试范围见 [QuickFile 基线说明](../tests/fixtures/quickfile/README.md)。
+`quickfile_verify.py` 在替换已有目录前检查源码、哈希格式和安装规则，遇到旧的预编译配方会停止构建。外部仓库仍跟踪上游默认分支，下载的源码归档按配方中的哈希校验。
+固定的 2.0.8 测试样本见 [QuickFile 基线说明](../tests/fixtures/quickfile/README.md)。
+
+[新版 ImmortalWrt](https://github.com/immortalwrt/immortalwrt/commit/294c81dd9d5d8d43be5786efd70cd5f8e4a4cf1f) 的 Rust 包要求启用核心工具链，旧软件源规则恰好要求关闭。新版加载旧规则会在生成配置时丢掉 QuickFile。仅当核心的 `RUST_ARCH_DEPENDS` 明确依赖 `@USE_RUST_TOOLCHAIN` 时，适配器才切换到核心的 `rust-package.mk` 和 `RUST_PKG_DEPENDS`，由核心决定标准库依赖。旧核心保留上游配方。
+
+2.0.9 源码有 `Cargo.lock`，未打包依赖源码。构建时先用 `cargo fetch --locked` 为目标架构准备依赖，再沿用核心的离线编译和原始安装规则。首次构建需要能访问 crates.io。检查仍要求已选择的 LuCI 插件出现在最终配置中。
 
 ## SSR Plus
 

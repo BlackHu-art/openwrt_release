@@ -1,0 +1,6 @@
+# The upstream installer downloads signing keys, UPX and padjffs2 itself.
+retry = 4
+retry-connrefused
+retry-max-time = 90
+connect-timeout = 12
+max-time = 120

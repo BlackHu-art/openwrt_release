@@ -24,7 +24,10 @@ curl -fsSL --connect-timeout 10 --max-time 60 --retry 2 \
 
 sed -i -E '/^[[:blank:]]*apt full-upgrade -y /d' "$tmp/init.sh"
 
-TMPDIR="$tmp" bash -e "$tmp/init.sh"
+# The outer curl options do not reach downloads made inside the installer.
+# Use a private curlrc for that subprocess only. Keep upstream's -f checks.
+cp "$(dirname "${BASH_SOURCE[0]}")/ci/bootstrap.curlrc" "$tmp/.curlrc"
+CURL_HOME="$tmp" TMPDIR="$tmp" bash -e "$tmp/init.sh"
 apt-get install -y dos2unix libfuse-dev
 for tool in gcc g++ clang go node yarn gh ccache upx padjffs2 po2lmo; do
     command -v "$tool" >/dev/null || { echo "Missing WRT build tool: $tool" >&2; exit 1; }

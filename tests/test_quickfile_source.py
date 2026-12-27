@@ -3,6 +3,7 @@
 import importlib.util
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -16,6 +17,68 @@ VERIFIER = ROOT / "wrt_core/quickfile_verify.py"
 
 
 class QuickFileSource(unittest.TestCase):
+    def test_native_rust_core_fetches_locked_crates_before_the_offline_build(self):
+        with tempfile.TemporaryDirectory(prefix="quickfile-core-") as tmp:
+            root = Path(tmp)
+            src = root / "source/quickfile"
+            src.mkdir(parents=True)
+            shutil.copyfile(ORIGINAL, src / "Makefile")
+            core = root / "core"
+            include = core / "include"
+            include.mkdir(parents=True)
+            (core / "rules.mk").write_text("INCLUDE_DIR:=$(TOPDIR)/include\n")
+            (include / "package.mk").touch()
+            (include / "rust-values.mk").write_text(
+                "RUST_ARCH_DEPENDS:=@(aarch64||x86_64) @USE_RUST_TOOLCHAIN\n"
+                "RUST_PKG_DEPENDS = $(RUST_ARCH_DEPENDS) +RUST_PREFER_DYNAMIC:libstd-rust\n")
+            (include / "rust-package.mk").write_text(
+                "include $(INCLUDE_DIR)/rust-values.mk\n"
+                "PKG_BUILD_DEPENDS += libstd-rust\n"
+                "CARGO:=echo cargo\nCARGO_HOME:=$(TOPDIR)/cargo\n"
+                "CARGO_PKG_VARS=CARGO_HOME=$(CARGO_HOME)\n"
+                "Build/Compile/Cargo=echo cargo install --offline --locked\n")
+            env = dict(os.environ, BASE_PATH=shell.bash_path(ROOT / "wrt_core"),
+                       BUILD_DIR=shell.bash_path(core), TEST_SOURCE=shell.bash_path(src.parent),
+                       TEST_PYTHON=Path(sys.executable).as_posix())
+            script = '''set -euo pipefail
+source "$BASE_PATH/modules/package_source_updates.sh"
+python3() { "$TEST_PYTHON" "$@"; }
+git_retry() { mkdir -p "${!#}"; cp -R "$TEST_SOURCE/." "${!#}/"; }
+add_quickfile
+'''
+            def prepare():
+                return subprocess.run([shell.bash_executable(), "-c", script], env=env, text=True,
+                                      capture_output=True, timeout=20)
+
+            result = prepare()
+            self.assertEqual(result.returncode, 0, result.stderr)
+            recipe = core / "package/emortal/quickfile/quickfile/Makefile"
+            content = recipe.read_text()
+            self.assertNotIn("rust/host", content)
+            self.assertIn("include $(INCLUDE_DIR)/rust-package.mk", content)
+            self.assertIn("$(RUST_PKG_DEPENDS) +liblzma", content)
+            self.assertEqual(content.split("define Package/quickfile/install")[1],
+                             ORIGINAL.read_text().split("define Package/quickfile/install")[1])
+            (core / "probe.mk").write_text(
+                "TOPDIR:=$(CURDIR)\ninclude package/emortal/quickfile/quickfile/Makefile\n"
+                "PKG_BUILD_DIR:=$(CURDIR)\nprobe:\n\t@echo $(PKG_BUILD_DEPENDS)\n\t$(Build/Compile)\n")
+            for arch in ("x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl"):
+                probe = subprocess.run([shell.bash_executable(), "-c",
+                                        'make -s -f probe.mk probe RUSTC_TARGET_ARCH="$1"', "probe", arch],
+                                       cwd=core, capture_output=True, text=True, timeout=15)
+                self.assertEqual(probe.returncode, 0, probe.stderr)
+                self.assertEqual(probe.stdout.strip().splitlines(), [
+                    "libstd-rust", f"cargo fetch --locked --target {arch}", "cargo install --offline --locked"])
+            # A new upstream build hook requires review, not a silent override.
+            (src / "Makefile").write_text(ORIGINAL.read_text() + "\ndefine Build/Compile\n\tfalse\nendef\n")
+            self.assertNotEqual(prepare().returncode, 0)
+            self.assertEqual(recipe.read_text(), content)
+            # An older core can expose both headers while still defaulting to the feed toolchain.
+            shutil.copyfile(ORIGINAL, src / "Makefile")
+            (include / "rust-values.mk").write_text("RUST_ARCH_DEPENDS:=@(aarch64||x86_64)\n")
+            self.assertEqual(prepare().returncode, 0)
+            self.assertEqual(recipe.read_bytes(), ORIGINAL.read_bytes())
+
     def test_modern_recipe_accepts_target_rust_output_and_preserves_bytes(self):
         spec = importlib.util.spec_from_file_location("quickfile_verify", VERIFIER)
         module = importlib.util.module_from_spec(spec)

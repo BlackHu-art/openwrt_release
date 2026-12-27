@@ -31,9 +31,48 @@ def verify_recipe(text):
         raise ValueError("QuickFile must install the target Rust output; prebuilt architecture rewrites are unsupported")
 
 
+def prepare_for_core(text, core):
+    """Only the new native-only Rust rules conflict with the legacy package."""
+    values = core / "include/rust-values.mk"
+    if not values.is_file():
+        return text
+    rules = values.read_text(encoding="utf-8")
+    if not re.search(r"^RUST_ARCH_DEPENDS\s*:=.*\s@USE_RUST_TOOLCHAIN\b", rules, re.M):
+        return text
+    if not (core / "include/rust-package.mk").is_file() or not re.search(
+            r"^RUST_PKG_DEPENDS\s*[:+]?=", rules, re.M):
+        raise ValueError("Incomplete native Rust support in the selected core")
+    if re.search(r"^\s*(?:define\s+)?Build/Compile\b", text, re.M):
+        raise ValueError("Review QuickFile's new compile hook before adapting Rust")
+    # QuickFile ships Cargo.lock without vendor/. Resolve only locked crates
+    # into the same Cargo home, then use the core's normal offline compilation.
+    replacements = (
+        ("PKG_BUILD_DEPENDS:=rust/host\n", ""),
+        ("include $(TOPDIR)/feeds/packages/lang/rust/rust-package.mk\n",
+         "include $(INCLUDE_DIR)/rust-package.mk\n\n"
+         "define Build/Compile\n"
+         '\t+cd "$(PKG_BUILD_DIR)" && $(CARGO_PKG_VARS) $(CARGO) fetch --locked --target $(RUSTC_TARGET_ARCH)\n'
+         "\t$(call Build/Compile/Cargo)\n"
+         "endef\n"),
+        ("DEPENDS:=$(RUST_ARCH_DEPENDS) +liblzma\n", "DEPENDS:=$(RUST_PKG_DEPENDS) +liblzma\n"),
+    )
+    for before, after in replacements:
+        if text.count(before) != 1:
+            raise ValueError(f"Unexpected QuickFile Rust recipe, expected {before.strip()}")
+        text = text.replace(before, after)
+    return text
+
+
 def main():
     try:
-        verify_recipe(Path(sys.argv[1]).read_text(encoding="utf-8"))
+        path = Path(sys.argv[1])
+        text = path.read_text(encoding="utf-8")
+        verify_recipe(text)
+        if len(sys.argv) == 3:
+            adapted = prepare_for_core(text, Path(sys.argv[2]))
+            if adapted != text:
+                path.write_text(adapted, encoding="utf-8", newline="\n")
+                print("QuickFile: using native core Rust with locked Cargo dependencies")
     except (OSError, ValueError, IndexError) as error:
         print(f"QuickFile source error: {error}", file=sys.stderr)
         return 1

@@ -314,7 +314,7 @@ add_quickfile() {
 
     # Modern QuickFile compiles with the target Rust toolchain. Validate the
     # source boundary and keep its installation rule byte-for-byte on all CPUs.
-    if ! python3 "$BASE_PATH/quickfile_verify.py" "$temporary/source/quickfile/Makefile"; then
+    if ! python3 "$BASE_PATH/quickfile_verify.py" "$temporary/source/quickfile/Makefile" "$BUILD_DIR"; then
         rm -rf -- "$temporary"
         return 1
     fi
