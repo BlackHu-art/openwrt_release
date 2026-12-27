@@ -311,7 +311,7 @@ install_custom_feed() {
 
     # 统一从外部仓库同步指定包，避免分散维护 feeds.conf。
     custom_feed_sources=(
-        "kenzok8/small-package|https://github.com/kenzok8/small-package.git||${base_custom_feed_packages[*]}"
+        "kenzok8/small-package|https://github.com/kenzok8/small-package.git|02f442c8167f8cb1ef994c2c7e3d1f3639362d10|${base_custom_feed_packages[*]}"
         "sbwml/luci-app-mosdns|https://github.com/sbwml/luci-app-mosdns.git|v5|luci-app-mosdns"
         "sirpdboy/luci-app-partexp|https://github.com/sirpdboy/luci-app-partexp.git|main|luci-app-partexp"
         "nikkinikki-org/OpenWrt-nikki|https://github.com/nikkinikki-org/OpenWrt-nikki.git|main|nikki luci-app-nikki mihomo-meta"

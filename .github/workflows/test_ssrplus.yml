@@ -23,6 +23,7 @@ on:
       - 'wrt_core/feeds_lock.py'
       - 'wrt_core/feeds.lock.json'
       - 'wrt_core/compilecfg/**'
+      - 'wrt_core/ci/**'
       - 'wrt_core/setup_ci_environment.sh'
       - 'wrt_core/disable_ci_microsoft_apt.sh'
       - 'maintenance/plugins/smartdns/**'
@@ -76,6 +77,7 @@ on:
       - 'wrt_core/feeds_lock.py'
       - 'wrt_core/feeds.lock.json'
       - 'wrt_core/compilecfg/**'
+      - 'wrt_core/ci/**'
       - 'wrt_core/setup_ci_environment.sh'
       - 'wrt_core/disable_ci_microsoft_apt.sh'
       - 'maintenance/plugins/smartdns/**'
@@ -139,7 +141,7 @@ jobs:
         run: |
           sudo bash wrt_core/disable_ci_microsoft_apt.sh
           sudo apt-get update
-          sudo apt-get install -y dnsmasq-base nftables python3-venv util-linux lua5.1 busybox iproute2 jq make git curl perl xz-utils gcc
+          sudo apt-get install -y dnsmasq-base nftables python3-venv util-linux lua5.1 busybox iproute2 jq make git curl perl xz-utils gcc libssl-dev
       - name: Install pinned Python validation dependencies
         run: |
           python3 -m venv "$RUNNER_TEMP/ssrplus-venv"

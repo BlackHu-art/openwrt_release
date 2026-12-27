@@ -2733,15 +2733,15 @@
     "luci-theme-argon": {
       "path": "packages/luci-theme-argon",
       "repository": "https://github.com/jerrykuku/luci-theme-argon",
-      "ref": "v3.2.2",
-      "commit": "435760b1b4ae223a56acb6814718271e82d12964",
-      "commit_date": "2026-12-14T07:01:58Z",
+      "ref": "master",
+      "commit": "2480bac3c54b6dddcbef463b7bb106230deac9ae",
+      "commit_date": "2026-12-23T09:47:36Z",
       "upstream_path": ".",
-      "tree": "24ca254e17eb02570d2386bda41466c44e8f1d19",
+      "tree": "3d2ae3803a8121115b45cac6fed5729bd858003e",
       "license_sources": [
         {
           "path": "LICENSE",
-          "url": "https://github.com/jerrykuku/luci-theme-argon/blob/435760b1b4ae223a56acb6814718271e82d12964/LICENSE",
+          "url": "https://github.com/jerrykuku/luci-theme-argon/blob/2480bac3c54b6dddcbef463b7bb106230deac9ae/LICENSE",
           "git_blob_sha1": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
           "captured_path": "sources/luci-theme-argon/LICENSE"
         }
@@ -2752,15 +2752,15 @@
           "text": "LUCI_TITLE:=Argon Theme"
         },
         {
-          "line": 12,
-          "text": "LUCI_DEPENDS:=+luci-base +wget-ssl +ca-bundle +jsonfilter +ucode-mod-math +flock +coreutils +coreutils-timeout"
+          "line": 13,
+          "text": "LUCI_DEPENDS:=+luci-base +USE_APK:uclient-fetch +wget-ssl +ca-bundle +jsonfilter +ucode-mod-math +flock +coreutils +coreutils-timeout"
         },
         {
-          "line": 15,
-          "text": "PKG_VERSION:=3.2.2"
+          "line": 16,
+          "text": "PKG_VERSION:=3.2.3"
         },
         {
-          "line": 17,
+          "line": 18,
           "text": "PKG_LICENSE:=Apache-2.0 MIT"
         }
       ],
@@ -2775,9 +2775,9 @@
         {
           "path": ".github/release-installation.md",
           "mode": "100644",
-          "git_blob": "a7c6a5070824a66160a120473bb475fbb1d0d20a",
-          "sha256": "72d0d93d1b13f4b2d120e47e8d85f5fde60bba51ad13765393f4a5567969784f",
-          "bytes": 1803
+          "git_blob": "33b7470fc49140cf46d374630b9c163c265d35df",
+          "sha256": "f8c2245eea60801a22dcd09a7ec43693443b9b3f6ccc4ef05c2b00d0cc435602",
+          "bytes": 4227
         },
         {
           "path": ".github/release-preview.md",
@@ -2859,9 +2859,9 @@
         {
           "path": ".github/workflows/release.yml",
           "mode": "100644",
-          "git_blob": "20b1da76c103e813c8e24c4f85e4a9af23cf0d95",
-          "sha256": "e998c650b88c85112b79a98c957e8f16f7e7641d153313fb1886d259e56d3ec4",
-          "bytes": 15318
+          "git_blob": "0db537019e73fc86393af1dfe1ed056ee47d4049",
+          "sha256": "fcda3d62bbf0c0f99f9a86e306eb00d159c5424bfa5ad9db1de7d4a11df54770",
+          "bytes": 15840
         },
         {
           "path": ".gitignore",
@@ -2880,37 +2880,37 @@
         {
           "path": "Makefile",
           "mode": "100644",
-          "git_blob": "86319ab99ead4da355494cd0c84dc250ff39b3fd",
-          "sha256": "e04e824d124023a4137ce332257401e90de3411c2e456d04321fec0a71d2f527",
-          "bytes": 2051
+          "git_blob": "5da12cbc937930d42752192f38bb2808caf1ca9e",
+          "sha256": "92387c6b7142f495f069474a5bb9388ebf06b1499fa1c4e620526478258facf8",
+          "bytes": 2143
         },
         {
           "path": "README.md",
           "mode": "100644",
-          "git_blob": "54b58d4eabef6e54972b1fdcf6bd4001e1abc269",
-          "sha256": "773db681a8257cea9a69d56e9e8059d2886421461eae861b57fc0f831bebca26",
-          "bytes": 8835
+          "git_blob": "4987a2b5675d73425f52271ea796d4153adc9504",
+          "sha256": "837523b8477c4a1315c0215a8860debe12bc03b3793c96e20c671dbe49fd5d44",
+          "bytes": 9452
         },
         {
           "path": "README_ZH.md",
           "mode": "100644",
-          "git_blob": "fea12b6c3efe0e8930315114f76e8d5ef1e809dd",
-          "sha256": "819958a1266e02b42555964b663707aab4da750c1610f92731d838509452737f",
-          "bytes": 8203
+          "git_blob": "20259c46adf7a23ab851bf4c86c8061503c9aaf6",
+          "sha256": "bea42a814fddc5d730f2ccdc2dc15335434a9a185605b97a69d6c720fe940f86",
+          "bytes": 8748
         },
         {
           "path": "RELEASE.md",
           "mode": "100644",
-          "git_blob": "be6270c2a45fa0a02edd06f9da1bdcb41c457685",
-          "sha256": "aeab006d973fb7150943f800a1e92cd2e8f962ece4ad02e0beb92322fe044afb",
-          "bytes": 34311
+          "git_blob": "fc2b189b82339bd67d875105f28cf40fb359342c",
+          "sha256": "4d4d50312913d2ca5e0cecf7847825305cecab3391a0e354543eb0209b88790e",
+          "bytes": 39891
         },
         {
           "path": "RELEASE_ZH.md",
           "mode": "100644",
-          "git_blob": "634ff7da1a4fe2a604fec068f14f0f5e791e1dc9",
-          "sha256": "f8e269b5cbb33973b23525bcd05e39e17df7b48ba8da4ba72001d77264b86212",
-          "bytes": 8661
+          "git_blob": "d9fcb76ae3f7bf99d070a623e157fdcc72c3f4d9",
+          "sha256": "03c8a416877ed4c58ba999645f6998412741fd407a63900bed54f9c276adedf4",
+          "bytes": 8303
         },
         {
           "path": "Screenshots/argon-3-demo.gif",
@@ -2964,8 +2964,8 @@
         {
           "path": "compat/luci-app-argon-config/Makefile",
           "mode": "100644",
-          "git_blob": "64a558ca07c12b8b0980f5be640e0ef253041459",
-          "sha256": "0101086ce7478b73a36d50d9dc1a989fa23feb93534fc29becafcac97147c395",
+          "git_blob": "351c8ca0ce6702ab03ab186fa10364f0999efa15",
+          "sha256": "a400641951ccd1c68cab77f94bb14e7f4556f181273d18cf90df90ea63fbcc10",
           "bytes": 1014
         },
         {
@@ -2992,22 +2992,22 @@
         {
           "path": "htdocs/luci-static/argon/css/admin.css",
           "mode": "100644",
-          "git_blob": "a74326897d6f011023eedac9964dfcda2e5daf2d",
-          "sha256": "11f110e05061abd05f02af683db3c0adec4d5d38738dbb657ee4d8bcc3b16ec9",
-          "bytes": 257390
+          "git_blob": "647f175b46cdb174d8dd27c5ce0816810353ee6f",
+          "sha256": "89997f305e122731815a8f08e850614c17441a908edeb4b2f8ca220d0b65493c",
+          "bytes": 258374
         },
         {
           "path": "htdocs/luci-static/argon/css/base.css",
           "mode": "100644",
-          "git_blob": "db0966f21d2f201d3ae2db5f600d6793e19b3884",
-          "sha256": "889d3bca6c86c5d17e92cabcabde684d22e54754e9d702363f35a66fec8f7b11",
-          "bytes": 44480
+          "git_blob": "488886dcdde1a87aa56de29e2d02fcb5182e420d",
+          "sha256": "87f0c3bfae481865b61d6135a03dda4faf53d3946f7d80486571a6e9d8f9e6db",
+          "bytes": 45110
         },
         {
           "path": "htdocs/luci-static/argon/css/cascade.css",
           "mode": "100644",
-          "git_blob": "5c939791ab06b22e50533bddd47088aef850e418",
-          "sha256": "4f1fe357849b958fdd68a39370d5fd401d97f0d820ca127950f6d8feb5646781",
+          "git_blob": "c120bbd0d2f08a4776ddf426da1f43b14ee90fe8",
+          "sha256": "990366a5e12e56d5f4843d9ee4a714b6532538f071ca5e7e36c520e5dc1f175d",
           "bytes": 79
         },
         {
@@ -3377,8 +3377,8 @@
         {
           "path": "htdocs/luci-static/argon/js-version",
           "mode": "100644",
-          "git_blob": "f0526545ffaddd68f06a9bc76eeba2d851084b74",
-          "sha256": "c25b291a4d7731ad513cb686d901538c18f716ab23a5a80dec8dfa7422af1755",
+          "git_blob": "cb30a3f9ca725969e85fd0cbac99eae9955b50c8",
+          "sha256": "680d50dcd16affdf4154b1aaa3d6bd2462b48f5444c6e409099c8b7b8bae459d",
           "bytes": 17
         },
         {
@@ -3412,9 +3412,9 @@
         {
           "path": "htdocs/luci-static/resources/argon-graphs.js",
           "mode": "100644",
-          "git_blob": "afcb97071478829ac5f4e7ba585dbd9bf7ba01d1",
-          "sha256": "65bdf930f69d4b203785a0aad37d3a6964fb6e97437505a5f7ed1f8cd5e2dbed",
-          "bytes": 2967
+          "git_blob": "49f0c8365a3dcc6170a021b8f974d7825e33c47d",
+          "sha256": "faed053d96eac7d4d01a0e38059711f97eca67d37fcd57dbcef357fd8e0847a1",
+          "bytes": 3361
         },
         {
           "path": "htdocs/luci-static/resources/argon-overview.js",
@@ -3447,16 +3447,16 @@
         {
           "path": "htdocs/luci-static/resources/menu-argon.js",
           "mode": "100644",
-          "git_blob": "6f0c90bfefe88c47d0e43f430d2efa12b11455db",
-          "sha256": "bb0b9da292e56b55b9331724d8ac5b983a4bdfed7654f0767b694eeedc1015ed",
-          "bytes": 16114
+          "git_blob": "ca8df04e26196c8c9f2e5ff254dd2f52b401e480",
+          "sha256": "8f2c176afca1885626cd7479d1e63f71fd42fc5dffd5aa1ee5bc019f5cccfb39",
+          "bytes": 16791
         },
         {
           "path": "htdocs/luci-static/resources/view/argon-config.js",
           "mode": "100644",
-          "git_blob": "c640a131b168dedab5c5b63fd234d99ae41e62e7",
-          "sha256": "34a7eecbd9ee6621fedbc9dbaccfb66770257bb704a64de6cd376ad7aa55c67b",
-          "bytes": 12379
+          "git_blob": "5f81d916540f3d4ed1f05956d8d93389e9ee2524",
+          "sha256": "2477623a3f621088f9e7a7136617a51c0ac739daaebdfcdeee8276b6698d4d19",
+          "bytes": 13259
         },
         {
           "path": "less/admin.less",
@@ -3489,9 +3489,9 @@
         {
           "path": "less/components/appearance.less",
           "mode": "100644",
-          "git_blob": "29aef9f16253569d598b45e40c782e6c7050bc08",
-          "sha256": "305bd6e4ae8480e8b44beb3e96b3fbdd1a3d48565500debf149f735262b85753",
-          "bytes": 6053
+          "git_blob": "8c80fc73711e867998af9085602bb39e69852696",
+          "sha256": "4a52ad642f0d2c961ca0580040c8da04d9fe294a67158615473ffaf99690a4fe",
+          "bytes": 5963
         },
         {
           "path": "less/components/background.less",
@@ -3517,9 +3517,9 @@
         {
           "path": "less/components/dropdowns.less",
           "mode": "100644",
-          "git_blob": "43e1b0636eb76d1f9c05d1fd95e59f29b2fea80d",
-          "sha256": "27470bfaeac0530f24e2477a2c253ea4192b3af4b0231b390414be0e2f56e30b",
-          "bytes": 3615
+          "git_blob": "7466448f6708d10446dea93c246dae4a4072ee1e",
+          "sha256": "d9fbb0851fa8a250147368c3a7b650e9254d68162f392da9c39283b191cf8988",
+          "bytes": 3505
         },
         {
           "path": "less/components/feedback.less",
@@ -3531,9 +3531,9 @@
         {
           "path": "less/components/forms.less",
           "mode": "100644",
-          "git_blob": "fe505bf8c88b00c5ed291a81f0247c459720e6df",
-          "sha256": "15015540b95c3f8f3db9fadd507186721a827c9f9fc7d462b16ff1db9c19cb16",
-          "bytes": 8423
+          "git_blob": "9f80f2469372ffcb84212589c7d81acf07260b8f",
+          "sha256": "3f01b412bfc8f93a1643f03e00e20429135b2cb6ca49e7f08e1328eb4151271b",
+          "bytes": 9290
         },
         {
           "path": "less/components/foundation.less",
@@ -3545,9 +3545,9 @@
         {
           "path": "less/components/lists.less",
           "mode": "100644",
-          "git_blob": "60ffaaf9a90978c7e3f81d1029da3e4199942b2b",
-          "sha256": "8a8c98ee0f28324efedd6550b42bfb089ca4c9cb1c54615e703b45abc607fecd",
-          "bytes": 8352
+          "git_blob": "d00a454d3eda03c5d1e8d8432c9ec7454b98a3db",
+          "sha256": "4046cd89e1eaa61ab9ec3e9155db3557a10d0bf83bfdcd186e91eb8079f4f1b0",
+          "bytes": 8320
         },
         {
           "path": "less/components/loading.less",
@@ -3608,23 +3608,23 @@
         {
           "path": "less/components/widgets.less",
           "mode": "100644",
-          "git_blob": "377b86a11743269d98237f156f270f078cb035b8",
-          "sha256": "130fb05a10e6297682e1590775d9d691f9085951847b1e9e58426577428d0431",
-          "bytes": 8699
+          "git_blob": "6691be371a4f3e322aa9e2e3365d83a8f19775db",
+          "sha256": "c59f8ea052022ae246fda8eb19fd5fd77f9ed874dfe74a70a727f93d0f611ba8",
+          "bytes": 8854
         },
         {
           "path": "less/fonts.less",
           "mode": "100644",
-          "git_blob": "bbd4e9158968333fa4033e2bd4436dad20594380",
-          "sha256": "86c485178a92364a31ce040cadc9d8dac8b5d1b36f1081e8554587c2db6cbdc3",
-          "bytes": 704
+          "git_blob": "ea9b52dcdd9880cef6d57f69ccc1b1c8c8953acd",
+          "sha256": "7e20037fcb467584d0f9af41967727042c751d8571a6624bb0162baca48689da",
+          "bytes": 823
         },
         {
           "path": "less/layout.less",
           "mode": "100644",
-          "git_blob": "ff59ca750f46f4ca06e0621cb50c268aeabd55c6",
-          "sha256": "a4b60a7648e1131ab13197b3875cbb558d67981cc2f2088b81bb408d6ae99335",
-          "bytes": 15298
+          "git_blob": "81581d7580fb26833b981e758ca5598c07d964b3",
+          "sha256": "67d385c62f9f64f3137430e72699f3a59baf1cc5dd07e3432cd36854693593d0",
+          "bytes": 15538
         },
         {
           "path": "less/normalize.less",
@@ -3930,9 +3930,9 @@
         {
           "path": "less/pages/realtime.less",
           "mode": "100644",
-          "git_blob": "577271cfbb1a7ab03c733761a43364568707e80d",
-          "sha256": "b6a2375a8f8e7c1049eec42f4cde3287994695bc3efe840f623340daf8b34b7d",
-          "bytes": 4738
+          "git_blob": "0a09ba92c53942eb784e5f92e1b288d843ec6ddf",
+          "sha256": "6f4c6f10187bd1dfd394187eb02b79edab908a0b3af1922e9039bf9cf4918917",
+          "bytes": 4863
         },
         {
           "path": "less/pages/repokeys.less",
@@ -4070,9 +4070,9 @@
         {
           "path": "less/shape.less",
           "mode": "100644",
-          "git_blob": "b9ab677612a676a195f1d36e1c45c8c041281d5d",
-          "sha256": "924baa6c924ab77100f900f363479f62cda340e5e9d0403412819e97aeff3732",
-          "bytes": 302
+          "git_blob": "4d94b3d8b1b8f7e3708d63b9b4c7d45a4cf60cdb",
+          "sha256": "1d9f804d0ff54ebb4bda39d7d5c0d62597272e1be5d99afa235ea718bba7b8d4",
+          "bytes": 577
         },
         {
           "path": "less/spacing.less",
@@ -4084,149 +4084,149 @@
         {
           "path": "less/sysauth.less",
           "mode": "100644",
-          "git_blob": "1f80432123ff878e298ab80361f4853ee6805b31",
-          "sha256": "5c6835ad42d17f810475864aa114598b96ee34cfdfcb56d0f6b59ac7ac07c996",
-          "bytes": 7907
+          "git_blob": "434b12eebf1e3e8c81c68b5acfa27c7afd9f0782",
+          "sha256": "bbc7ce1a9572c08d5ea8e6de2caa4c0feb7782baa035c64adb0f1544f1722d95",
+          "bytes": 7926
         },
         {
           "path": "less/theme.less",
           "mode": "100644",
-          "git_blob": "980f100257fda70ca556dc80f7d0b863ea34ba8d",
-          "sha256": "86b935125aa8e7723e2157e1aafa40051a61a8a5cced1a28ab9474752ea17768",
-          "bytes": 11774
+          "git_blob": "032e74e33908288aa90d29f55378c5d5926699cc",
+          "sha256": "2aa0bf4561d770fd2940d0939173a20bd17770cf156b08eaf58696b66b0e830a",
+          "bytes": 12008
         },
         {
           "path": "po/ar/argon-config.po",
           "mode": "100644",
-          "git_blob": "043fe58054fc461026e15c6abc03d76390d7057b",
-          "sha256": "cdde0f79c5c73a8a078f18c08a52aa5e5f50b7c25ce692c46b9fd134a7b1a093",
-          "bytes": 22104
+          "git_blob": "cf237d6355ad5f827e9b885e01a369e3c2997f52",
+          "sha256": "c3c1fb3201e6e07616ba3e0fe239c9ae48c5c875181d45c70cab595c712b9cef",
+          "bytes": 22530
         },
         {
           "path": "po/de/argon-config.po",
           "mode": "100644",
-          "git_blob": "a5d3d0307c058f472a964d9563c39ccb9c2fe963",
-          "sha256": "98bdee085a7623933629e1e9251e631f9990f3c7da31124dbde326c99acc03b4",
-          "bytes": 20783
+          "git_blob": "5e33983f2f8f60e12ce6568f2f85bc6bdc69b077",
+          "sha256": "4ae586776f35c58c8b50ca366518489c45e1d9be7d8ffffdbec1cdf363d6d6c6",
+          "bytes": 21170
         },
         {
           "path": "po/es/argon-config.po",
           "mode": "100644",
-          "git_blob": "89f5acf66a96f1c694661ed6ed2376259ece3e3e",
-          "sha256": "1a9b3f1d1ac1acc85dcc9275fcb63b6dbaedcc9435d3b4c77fcc7965ac9de276",
-          "bytes": 20619
+          "git_blob": "166617544e37de71672995dfac69dc7de789b04b",
+          "sha256": "c069327f7e5eca8b3df7cbbb2921d3eae1b52d32cc82fee3e2f510aecbe0596e",
+          "bytes": 21025
         },
         {
           "path": "po/fr/argon-config.po",
           "mode": "100644",
-          "git_blob": "e724d8f253d813924e01999a21a0252d104243ad",
-          "sha256": "80e9754e5b2851f0c01659a1f7b0f059e07c9f9f6bb8dd7c29023b759171bab2",
-          "bytes": 20857
+          "git_blob": "caf001250addf9a9093a9ddb823494c0032496f1",
+          "sha256": "94fc56fd5e4dd1a1f9083dae87da56f2c6dafcb3e48ee3631647a313cfb56444",
+          "bytes": 21253
         },
         {
           "path": "po/it/argon-config.po",
           "mode": "100644",
-          "git_blob": "5df2460586e750524afc528f58ffc596fd115bdb",
-          "sha256": "3ba831256068448be2294b9d198c5a5fdafbd264b4c293b5ca29f316d775e75e",
-          "bytes": 20385
+          "git_blob": "ec5ae9376c4bdfc9ab75a214b4fd1253a4f67ab9",
+          "sha256": "bfed3a595b75c0371a93cf5761562aac4209d5059ca2eb687543c640755ecfdf",
+          "bytes": 20784
         },
         {
           "path": "po/ja/argon-config.po",
           "mode": "100644",
-          "git_blob": "7984ecacfd93b8b192f0d0a60617bcf41ddf2ab7",
-          "sha256": "731e1c31c4f1861d71ae1d202501b26e7355a80742300efdbbaebd8862b78b47",
-          "bytes": 21622
+          "git_blob": "2495265fc86c23e8810b80c16974507f42770da1",
+          "sha256": "ec6d3c35c8be51eea613e611e0199cca9b358601d137e0e902df01f9e898101e",
+          "bytes": 22004
         },
         {
           "path": "po/ko/argon-config.po",
           "mode": "100644",
-          "git_blob": "2917f6573e95569044a89cad41c33d0be8c666da",
-          "sha256": "b875556c56f5446b13841a4397adf0ef635215f1429a90755a95aa596d4e8505",
-          "bytes": 20775
+          "git_blob": "94e1b392319224f9970462eef5020f4e2ae18e59",
+          "sha256": "faf1889abc8ee8b0292cfbbd16ad0f351651776989e58fed6543d058d424eb7b",
+          "bytes": 21161
         },
         {
           "path": "po/nl/argon-config.po",
           "mode": "100644",
-          "git_blob": "2c40cee21a264fe0b27369b4b59394d97b1d7206",
-          "sha256": "cad8b285a12d9cdcf94c03651e3e86d0ecd5bec43d0670eb057c5d086fbe7567",
-          "bytes": 20239
+          "git_blob": "3cfcfb54c6f7a1717769cb94367668fd04f6e65c",
+          "sha256": "7fb3c2cd3bd720cad5f85d03f31528e1bb6fa19fd87c39f327b78c766bfff353",
+          "bytes": 20627
         },
         {
           "path": "po/pl/argon-config.po",
           "mode": "100644",
-          "git_blob": "bac1e61c227f711b0ee8ae8667d1ae59cc3f16e6",
-          "sha256": "840e53805b442af8cfbaa1dc1b689ba86a110a556053d648b8c3db59000028ba",
-          "bytes": 20280
+          "git_blob": "e0f86713341c35d4d0b545efa14a5dc2f52f1781",
+          "sha256": "3c1b895e7f66ff7490c8bedb1af5e8b0f2148a0c5b4e535cf58dea64b7c286e0",
+          "bytes": 20688
         },
         {
           "path": "po/pt_BR/argon-config.po",
           "mode": "100644",
-          "git_blob": "51a28739998333c813dc440574279b325d1c6562",
-          "sha256": "3b54ad53a231326ad3a89868c6a2deb9dbf91f073fafd6f1b26376dae8e63c80",
-          "bytes": 20380
+          "git_blob": "70ee0bf96d0b2eb6b9f5d4b2b121f8e44e333743",
+          "sha256": "5c989e2a5657f28817f70db0cf16069b80f28117745f55aa73c133b0a4373039",
+          "bytes": 20770
         },
         {
           "path": "po/ru/argon-config.po",
           "mode": "100644",
-          "git_blob": "765868e0fc2bed5350c6f98ea6dae59c9ac2351e",
-          "sha256": "bd574ee07cc7fda1da2191bd2b3501a4c319081df5930c83634eae02ec418edf",
-          "bytes": 23691
+          "git_blob": "3bb886931831d4fd0ad2f1712114f7721e680eef",
+          "sha256": "efdcec370545726dd5d85c64f208460d7a44daaf2c5d94da215c089a02acb5b5",
+          "bytes": 24129
         },
         {
           "path": "po/templates/argon-config.pot",
           "mode": "100644",
-          "git_blob": "7c355858d48e34ba333ea061bcd46819c2387c46",
-          "sha256": "968ac5c8825993e304a79ff3c7bc4afa018ad15a6d24d7f168019122a1c6ba73",
-          "bytes": 14845
+          "git_blob": "31d79f51745716364e4bf162766e84de1e1bb7fd",
+          "sha256": "905e936f8f05fc7eec0c82163ea51c919752f36d0f7b788898256d8dbfff33be",
+          "bytes": 15194
         },
         {
           "path": "po/tr/argon-config.po",
           "mode": "100644",
-          "git_blob": "4fbbf74587e4762c90256d422ac01cf06f25bf9d",
-          "sha256": "bd12ee8346b6b7e0ff20c67af92d397fe296551ab46cd709f733cf2339bda5a2",
-          "bytes": 20022
+          "git_blob": "c25bb78b5b3961c82d068242bb337b70463c0ab0",
+          "sha256": "aaadc6ef8046e197122293af5eec41b6978348525b5aa0f1bab533979d5dcb32",
+          "bytes": 20423
         },
         {
           "path": "po/uk/argon-config.po",
           "mode": "100644",
-          "git_blob": "b279b812a942348e52ec539f5f4f46bb5c7283e3",
-          "sha256": "3bc82b0fb25a2ab335ab1a99909e8b117f97e0135bafd1463e2d1cbaa1019abc",
-          "bytes": 23770
+          "git_blob": "a0204ad56862287cdac0402290fc9330dd9df907",
+          "sha256": "b172f1419112c5bdee9fcc45e132f427c34a357b012fee842beab828758a0b78",
+          "bytes": 24199
         },
         {
           "path": "po/vi/argon-config.po",
           "mode": "100644",
-          "git_blob": "a1d98445da81acda6171aef521837af9068de8ff",
-          "sha256": "d7e7221fcf9e1d43b90cf6a0d5507c3383bcbbbd02096ba95060b85bc9feff4b",
-          "bytes": 20978
+          "git_blob": "565ed64eb4642256e845fce3ecfd354ce869f11b",
+          "sha256": "d7a703d2898b045c862d647d51e83f26b234dd7f686e48382440f0ae761765f8",
+          "bytes": 21373
         },
         {
           "path": "po/zh_Hans/argon-config.po",
           "mode": "100644",
-          "git_blob": "b6a1a834a36202f986d5eead95d9c1c0eac4a8f8",
-          "sha256": "e794b53a63d44c765b310286938b3aedb138f5b5545bed4bfd8b137c5bb2477d",
-          "bytes": 19063
+          "git_blob": "aafff25d57791661a59b46007a55c3e1861e9e97",
+          "sha256": "6d86e7d0c403e381be930c2eca8c7c2f18187e4420d20f34a058a82b36b1a526",
+          "bytes": 19442
         },
         {
           "path": "po/zh_Hant/argon-config.po",
           "mode": "100644",
-          "git_blob": "3fdf3e7ec3e87ff0989e73007a926e68acef200c",
-          "sha256": "0530944825bc5e2bcfe4a1eb97fd868a61260589057717c5c0d0011961c75602",
-          "bytes": 19117
+          "git_blob": "a5f87de53b449cde87d41717bc1eea67d2f41b4f",
+          "sha256": "cc18e40fe9901b14d0678f72bbfe5bc6146c95bdd674ccae7bb171a908a24ddd",
+          "bytes": 19496
         },
         {
           "path": "root/etc/config/argon",
           "mode": "100644",
-          "git_blob": "da718a354cdf9428b0fa7f3da785a7dcf6b2d6da",
-          "sha256": "44b07e60ac8a9fdfc8fc8616e2e2f83311914d92965713ecbfe8ec5ddc611859",
-          "bytes": 373
+          "git_blob": "c36cfd47be59ff2dcf9b824506402ecf64d64d81",
+          "sha256": "92c6e54dc5759b0db6603fa924eb919dc1f39c41bd9b56f698e10a7417c4c98e",
+          "bytes": 398
         },
         {
           "path": "root/etc/uci-defaults/30_luci-theme-argon",
           "mode": "100644",
-          "git_blob": "d4d150bcc80639e65924fb0ab6625205f1f6a551",
-          "sha256": "41dffd36a50d3418cae553e948e04882f2afb699bb79e500d4b6a88f21bda0b4",
-          "bytes": 3609
+          "git_blob": "db7bb0a6adcaf397402bc04ae20ebfa699690ece",
+          "sha256": "298df487a38d6c5c9a7bdc11c9788cf8c597b040bff5a34a261d39701b3af8aa",
+          "bytes": 3624
         },
         {
           "path": "root/lib/upgrade/keep.d/luci-argon-branding",
@@ -4259,9 +4259,9 @@
         {
           "path": "root/usr/libexec/rpcd/luci.argon_update",
           "mode": "100755",
-          "git_blob": "c3718dec7efbeb30c4a04bd9b081d180c454e19d",
-          "sha256": "23767a0f598b6fcac1862538e52c0181c5fbf35a353daec509cd6daf903db0a6",
-          "bytes": 18875
+          "git_blob": "255984f50e7a946555de181ccd8ab7f07ae375c2",
+          "sha256": "2a116ccee945d25041fac6403f904c2ff6b3c7d564604e2d926a3e528c4e07d9",
+          "bytes": 18959
         },
         {
           "path": "root/usr/libexec/rpcd/luci.argon_wallpaper",
@@ -4315,9 +4315,9 @@
         {
           "path": "root/usr/share/ucode/luci/argon-palette.uc",
           "mode": "100644",
-          "git_blob": "69ac436d4eeb6892fed988144173578860b5b9c4",
-          "sha256": "489b8ae02c7f40db0084ccd7ef51fb1bfccd2c6ddc944e462fc4e73f2f7b6824",
-          "bytes": 6441
+          "git_blob": "842fd8313a970f2d6e3a59dd5b33f46b7866ceaa",
+          "sha256": "52853b9f916afa48d2d928ab51de41badd660081beee9a51a257e7dfb2d21d1e",
+          "bytes": 5570
         },
         {
           "path": "tests/appearance.test.js",
@@ -4329,9 +4329,9 @@
         {
           "path": "tests/argon-config.test.js",
           "mode": "100644",
-          "git_blob": "60d09da5c22e846791ecc27a8752c6a2ff3a84cc",
-          "sha256": "5b72593458af9704a6b2c6e20498916080140d0328ac6f4019de1346c9d7ee3b",
-          "bytes": 14593
+          "git_blob": "7a7fab1750ecc04c377189daab1de1bed1e60e48",
+          "sha256": "f0ec75b1c4c1e634123de5d99c56b0236c93218fde6155ce9dbe13cec9e8892f",
+          "bytes": 15670
         },
         {
           "path": "tests/background-playback.test.js",
@@ -4357,30 +4357,30 @@
         {
           "path": "tests/graphs.test.js",
           "mode": "100644",
-          "git_blob": "37ab0e3f7e1865429b5a69b3af8ed170ce3ec818",
-          "sha256": "2f26e9f466750961b7c5a8045fd67c464e2949589bf19588e5d9357e1da50c74",
-          "bytes": 3079
+          "git_blob": "d3d5a83d0adb8f8db4d827589d331a41af7c1c99",
+          "sha256": "a961a27578394eedb21481974a290d634d07006f38a17275cdd91a894993636e",
+          "bytes": 3821
         },
         {
           "path": "tests/helpers/render-templates.js",
           "mode": "100644",
-          "git_blob": "8701143a8774304a35d011a797e6f3f6f141c6c8",
-          "sha256": "d6fbb51f869901956e064b30a102ba4be2bb005afbfc38b4e78eadbca28210e0",
-          "bytes": 4655
+          "git_blob": "6218882afd6a3af2faddcad449a9cabc4e1d6b06",
+          "sha256": "2c416a8f1b97b9e6152e68b3ca0998932cc7103c8295731ce7d5f0bb41565dc5",
+          "bytes": 4701
         },
         {
           "path": "tests/menu-navigation.test.js",
           "mode": "100644",
-          "git_blob": "76dd57f24091738b963b6b1e5889f675d68bce9c",
-          "sha256": "e8ddadf8bf6e9075035f235f9abe25b21aee1cbcf9e9fa6be8da02b0df529495",
-          "bytes": 5609
+          "git_blob": "0379f778d3be6b985bc49f068aaea839063f6b59",
+          "sha256": "c2dfc2206b4349c9d39df78dfdc94a674e7e0b0246b2cfceeab4fe44578ea5ff",
+          "bytes": 6389
         },
         {
           "path": "tests/palette.test.js",
           "mode": "100644",
-          "git_blob": "1139131e702ae68b02857039df59b843e9d7209a",
-          "sha256": "a245a45808fe4f7f9400406b19f4369d0f0f732e65f0f412b63b7f4712b31aea",
-          "bytes": 4923
+          "git_blob": "177c4d455389685365d9d7ce280a0d54b91864db",
+          "sha256": "b64c94d07888a4f99b057e923de4c90799289864c4f70853b2c7ad50a5dca236",
+          "bytes": 4711
         },
         {
           "path": "tests/release-behavior.test.js",
@@ -4392,9 +4392,9 @@
         {
           "path": "tests/template-composition.test.js",
           "mode": "100644",
-          "git_blob": "2b7c8437e341301e0af5a13bac05bc19fac6a713",
-          "sha256": "3b9c5c015628b0d75cf3c8dc16bcd4080aec051af224696c964c52debb4909db",
-          "bytes": 14361
+          "git_blob": "29ffa94cbd910a44bddb3d5d266210ca9e1a9d8b",
+          "sha256": "888749290e2ebe448297745fadcb2a0debda53312907dcd7c29a7901a023fd60",
+          "bytes": 17183
         },
         {
           "path": "tests/test_appearance.py",
@@ -4413,9 +4413,9 @@
         {
           "path": "tests/test_config_migration.py",
           "mode": "100644",
-          "git_blob": "9fa18c98e30ed803f36a86b601ea1d18648fc968",
-          "sha256": "f74150229f84435c435544828830e2a0343b145bb3f435b66c6fb8765bf22771",
-          "bytes": 9338
+          "git_blob": "3e044050a822cd01fb3b1fc5b800675bfe069815",
+          "sha256": "69a79044223ae93751415bb9d6004f53f71c419bfc4ee6de310be167cbd5788c",
+          "bytes": 9409
         },
         {
           "path": "tests/test_config_rpc.py",
@@ -4448,9 +4448,9 @@
         {
           "path": "tests/test_update_rpc.py",
           "mode": "100644",
-          "git_blob": "2d1dd156ce110121e5ed69ae75345452b80a1d69",
-          "sha256": "83a97bd3355262d2bae0b715dfbffe63a93cccbdf248f6871890763d7ee85313",
-          "bytes": 30922
+          "git_blob": "5dac6f4dc32bda872c1ad501a503e27eba6c935f",
+          "sha256": "602da6cf1213f15e5b52dc8225e08a6fac95d594cf3837e867eddf1086394273",
+          "bytes": 31850
         },
         {
           "path": "tests/test_update_site.py",
@@ -4504,9 +4504,9 @@
         {
           "path": "ucode/template/themes/argon/head.ut",
           "mode": "100644",
-          "git_blob": "e155621028d6b61231928d258487c76986242b9d",
-          "sha256": "78dbd06865cbf66ec4426e40411111e82096380ffafce96133498968f2c79caa",
-          "bytes": 5531
+          "git_blob": "80711e7c7a68cfa6ac93f81206635ad6c7709b80",
+          "sha256": "774e679434f31892c0de2f4c65c6176cb25545595ee2c6690597584ee5d55942",
+          "bytes": 5818
         },
         {
           "path": "ucode/template/themes/argon/head_meta.ut",

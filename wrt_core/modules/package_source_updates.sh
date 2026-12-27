@@ -111,6 +111,9 @@ update_smartdns() {
     local SMARTDNS_ACTUAL
     local SMARTDNS_DIR="$BUILD_DIR/feeds/packages/net/smartdns"
     local LUCI_APP_SMARTDNS_REPO="https://github.com/pymumu/luci-app-smartdns.git"
+    # Keep the previously built UI until the new resolution-group controls
+    # and list subscriptions have a matching init script in the pinned core.
+    local LUCI_APP_SMARTDNS_COMMIT="b98e23898f0d8b4432ae6a0a79e26ecc9b3ed555"
     local LUCI_APP_SMARTDNS_DIR="$BUILD_DIR/feeds/luci/applications/luci-app-smartdns"
 
     echo "正在更新 smartdns..."
@@ -146,7 +149,11 @@ update_smartdns() {
         104-smartdns-expired-cache-config.patch \
         105-smartdns-domain-compression.patch \
         106-smartdns-mdns-query-end.patch \
-        107-smartdns-duplicate-plugin.patch
+        107-smartdns-duplicate-plugin.patch \
+        108-smartdns-cname-loop.patch \
+        109-smartdns-idle-wakeup.patch \
+        110-smartdns-startup-stop.patch \
+        111-smartdns-signal-log.patch
     do
         install -Dm644 "$BASE_PATH/patches/$patch_name" "$SMARTDNS_DIR/patches/$patch_name" || return 1
     done
@@ -156,7 +163,13 @@ update_smartdns() {
     rm -rf "$LUCI_APP_SMARTDNS_DIR" || return 1
     if ! git_retry clone --depth=1 "$LUCI_APP_SMARTDNS_REPO" "$LUCI_APP_SMARTDNS_DIR"; then
         echo "错误：从 $LUCI_APP_SMARTDNS_REPO 克隆 luci-app-smartdns 仓库失败" >&2
-        exit 1
+        return 1
+    fi
+    if ! git_retry -C "$LUCI_APP_SMARTDNS_DIR" fetch --depth=1 origin "$LUCI_APP_SMARTDNS_COMMIT" ||
+       ! git -C "$LUCI_APP_SMARTDNS_DIR" checkout --detach "$LUCI_APP_SMARTDNS_COMMIT" ||
+       [[ $(git -C "$LUCI_APP_SMARTDNS_DIR" rev-parse HEAD) != "$LUCI_APP_SMARTDNS_COMMIT" ]]; then
+        echo "错误：未能检出审核过的 SmartDNS 界面 ${LUCI_APP_SMARTDNS_COMMIT}。" >&2
+        return 1
     fi
 }
 

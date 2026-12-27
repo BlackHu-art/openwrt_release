@@ -22,16 +22,17 @@ import tempfile
 MANIFEST_TARGET = "/usr/share/shadowsocksr/ssrplus-build.json"
 PACKAGE_NAME = "luci-app-ssr-plus"
 SOURCE_COMMIT = "45893d778767f3bdb2fcb6e873cf8f9a667d94d4"
-PRIOR_PATCH_COUNTS = {"198-r2": 3, "198-r3": 4}
-REPAIR_VERSION = "198-r4"
+PRIOR_PATCH_COUNTS = {"198-r2": 3, "198-r3": 4, "198-r4": 5}
+REPAIR_VERSION = "198-r5"
 REVIEWED_PATCHES = {
     "ssrplus-v198-integration.patch": "f5e2d59228e7b830c16702e03135ec0293159ae16dae75ca639e4ac4753eea66",
     "ssrplus-v198-xray-transports.patch": "c7bf3253b64e48f3c05623f1d465f80ecc9ebf2a44a57e71cf729946fe09824c",
     "ssrplus-v198-update-policy.patch": "6843a99fcb5d4529c1e9849b1c9b543cb9ec085f176c0a3ab7534d0d1c16707d",
     "ssrplus-v198-runtime-dependencies.patch": "33573b7046f52364c47e17ac42d15c2abda7bf911f0cd48d5d6f321a90c5cbfc",
     "ssrplus-v198-fw4-luci.patch": "69a5800ca68b65f68c2fe54515c30fc044622920cae655c81c79314c55623a32",
+    "ssrplus-v198-argon-schedule.patch": "0a40e640e4fde36bfc1a569d897f01703b31a61ce91f87c81f2c866d86a4f223",
 }
-PREPARED_RECIPE_SHA256 = "db5288b492230661069bcf473f7b4ab7270fe734f55744ea9d9690cba0ce86bb"
+PREPARED_RECIPE_SHA256 = "039ed8a41fc0cb1da03ebd328e09c19b91fffb2293d42adcf8efe225b04d5fee"
 # Upstream Git mode 120000 entries for this pinned revision. Managed storage
 # keeps link text; the production feed loader restores these directory links.
 SOURCE_LINKS = {"po/zh-cn": "zh_Hans"}
@@ -177,7 +178,7 @@ def ar_entries(data):
 def package_identity(name, version, expected_version):
     if name != PACKAGE_NAME:
         raise VerificationError("wrong compiled package name: " + str(name))
-    # opkg uses 198-4 while apk uses 198-r4 for the same recipe release.
+    # opkg uses 198-5 while apk uses 198-r5 for the same recipe release.
     normalize = lambda value: re.sub(r"-r([0-9]+)$", r"-\1", str(value))
     if normalize(version) != normalize(expected_version):
         raise VerificationError(f"compiled package version mismatch: expected {expected_version}, got {version}")

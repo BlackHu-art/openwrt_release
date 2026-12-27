@@ -1,0 +1,155 @@
+Backport the subscription scheduler layout for Argon on fw876 v198.2.
+Backport-from: fw876/helloworld@ddb4fcc6b02d8436d07b627796721a4541828651
+
+--- a/Makefile
++++ b/Makefile
+@@ -2,5 +2,5 @@
+ 
+ PKG_NAME:=luci-app-ssr-plus
+ PKG_VERSION:=198
+-PKG_RELEASE:=4
++PKG_RELEASE:=5
+ 
+diff --git a/luasrc/view/shadowsocksr/servers_subscribe_url_style.htm b/luasrc/view/shadowsocksr/servers_subscribe_url_style.htm
+index 9fdf79e..b139f99 100644
+--- a/luasrc/view/shadowsocksr/servers_subscribe_url_style.htm
++++ b/luasrc/view/shadowsocksr/servers_subscribe_url_style.htm
+@@ -157,55 +157,11 @@
+ 		font-size: 0.96rem !important;
+ 	}
+ 
+-	.ssr-schedule-inline {
+-		display: flex !important;
+-		flex-direction: row !important;
+-		align-items: center !important;
+-		gap: 1rem !important;
+-		width: 49% !important;
+-		box-sizing: border-box !important;
+-		flex-wrap: nowrap !important;
+-	}
+-
+-	.ssr-schedule-item {
+-		flex: 1 !important;
+-		display: flex !important;
+-		flex-direction: column !important;
+-		min-width: 0 !important;
+-	}
+-
+-	.ssr-schedule-subtitle {
+-		text-align: center !important;
+-		margin-bottom: 0.35rem !important;
+-		line-height: 1.2 !important;
+-	}
+-
+-	.ssr-schedule-item select {
+-		width: 100% !important;
+-		min-width: 0 !important;
+-		max-width: 100% !important;
+-		height: 2.1rem !important;
+-		padding: 0 0.35rem !important;
+-		box-sizing: border-box !important;
+-		text-align: center !important;
+-	}
+-
+ 	@media (max-width: 900px) {
+ 		#cbi-shadowsocksr-server_subscribe_item > .table {
+ 			display: block !important;
+ 			overflow-x: auto !important;
+ 			white-space: nowrap !important;
+ 		}
+-
+-		.ssr-schedule-inline {
+-			width: 100% !important;
+-			gap: 1rem !important;
+-			flex-wrap: wrap !important;
+-		}
+-
+-		.ssr-schedule-item select {
+-			width: 100% !important;
+-			min-width: 0 !important;
+-		}
+ 	}
+ </style>
+diff --git a/luasrc/view/shadowsocksr/subscribe_schedule_compact.htm b/luasrc/view/shadowsocksr/subscribe_schedule_compact.htm
+index 1290eb2..33d0aef 100644
+--- a/luasrc/view/shadowsocksr/subscribe_schedule_compact.htm
++++ b/luasrc/view/shadowsocksr/subscribe_schedule_compact.htm
+@@ -1,30 +1,66 @@
+ <style type="text/css">
+ .ssr-schedule-inline {
+-	display: flex;
+-	gap: 2%;
+-	align-items: flex-start;
+-	flex-wrap: nowrap;
++	display: flex !important;
++	flex-direction: row !important;
++	align-items: flex-end !important;
++	gap: 0.625rem !important;
++	width: 24rem !important;
++	max-width: 100% !important;
++	box-sizing: border-box !important;
++	flex-wrap: nowrap !important;
+ }
+ 
+ .ssr-schedule-item {
+-	width: 30%;
+-	min-width: 0;
++	flex: 1 1 0 !important;
++	display: flex !important;
++	flex-direction: column !important;
++	min-width: 0 !important;
+ }
+ 
+-.ssr-schedule-item select {
+-	width: 100%;
++.ssr-schedule-item:first-child {
++	flex: 1.35 1 0 !important;
+ }
+ 
+ .ssr-schedule-subtitle {
+-	font-size: 12px;
+-	color: #666;
+-	margin-bottom: 4px;
+-	line-height: 1.2;
++	font-size: 0.75rem;
++	color: inherit;
++	opacity: 0.7;
++	margin-bottom: 0.25rem !important;
++	line-height: 1.3 !important;
++	text-align: start !important;
++	white-space: nowrap;
++}
++
++.cbi-value-field .ssr-schedule-item select {
++	width: 100% !important;
++	min-width: 0 !important;
++	max-width: 100% !important;
++	box-sizing: border-box !important;
+ }
+ 
+ .ssr-schedule-hidden {
+ 	display: none !important;
+ }
++
++@media (max-width: 600px) {
++	.ssr-schedule-inline {
++		width: 100% !important;
++		gap: 0.4rem !important;
++		flex-wrap: nowrap !important;
++	}
++
++	.ssr-schedule-item {
++		flex: 1 1 0 !important;
++	}
++
++	.ssr-schedule-item:first-child {
++		flex: 1.25 1 0 !important;
++	}
++
++	.cbi-value-field .ssr-schedule-item select {
++		padding-inline-start: 0.5rem !important;
++	}
++}
+ </style>
+ 
+ <script type="text/javascript">

@@ -278,10 +278,11 @@ class SourceIntegration(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         manifest = json.loads((self.package / MANIFEST).read_text())
         self.assertEqual(manifest["source_commit"], COMMIT)
-        self.assertEqual(manifest["repair_version"], "198-r4")
+        self.assertEqual(manifest["repair_version"], "198-r5")
         self.assertEqual(set(manifest["patches"]), {"ssrplus-v198-integration.patch",
             "ssrplus-v198-xray-transports.patch", "ssrplus-v198-update-policy.patch",
-            "ssrplus-v198-runtime-dependencies.patch", "ssrplus-v198-fw4-luci.patch"})
+            "ssrplus-v198-runtime-dependencies.patch", "ssrplus-v198-fw4-luci.patch",
+            "ssrplus-v198-argon-schedule.patch"})
         changed = {source.relative_to(UPSTREAM).as_posix() for source in UPSTREAM.rglob("*")
                    if source.is_file() and source.relative_to(UPSTREAM).as_posix() != TRANSLATION_LINK
                    and (self.package / source.relative_to(UPSTREAM)).read_bytes() != source.read_bytes()}
@@ -291,6 +292,8 @@ class SourceIntegration(unittest.TestCase):
             "root/usr/share/shadowsocksr/update.lua",
             "root/usr/share/shadowsocksr/update_components.sh",
             "luasrc/controller/shadowsocksr.lua", "luasrc/view/shadowsocksr/component.htm",
+            "luasrc/view/shadowsocksr/servers_subscribe_url_style.htm",
+            "luasrc/view/shadowsocksr/subscribe_schedule_compact.htm",
             "po/zh_Hans/ssr-plus.po",
         })
         for source in (UPSTREAM / "root").rglob("*"):
@@ -341,8 +344,10 @@ class SourceIntegration(unittest.TestCase):
 
     def prepare_prior_release(self, version="198-r3"):
         patches = self.prior_patches()
-        if version == "198-r3":
+        if version in ("198-r3", "198-r4"):
             patches.append(ROOT / "wrt_core/patches/ssrplus-v198-runtime-dependencies.patch")
+        if version == "198-r4":
+            patches.append(ROOT / "wrt_core/patches/ssrplus-v198-fw4-luci.patch")
         for patch in patches:
             subprocess.run(["git", "apply", str(patch)], cwd=self.package,
                            check=True, capture_output=True, timeout=30)
@@ -359,18 +364,29 @@ class SourceIntegration(unittest.TestCase):
         manifest_path.write_text(json.dumps(prior), encoding="utf-8")
         return prior
 
+    def test_argon_schedule_upgrade_from_r4(self):
+        self.prepare_prior_release("198-r4")
+        result = prepare_source(self.package)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        views = self.package / "luasrc/view/shadowsocksr"
+        self.assertNotIn(".ssr-schedule-inline", (views / "servers_subscribe_url_style.htm").read_text())
+        compact = (views / "subscribe_schedule_compact.htm").read_text()
+        self.assertIn("24rem", compact)
+        self.assertIn("max-width: 100%", compact)
+        self.assertIn("PKG_RELEASE:=5", (self.package / "Makefile").read_text())
+
     def test_first_preparation_is_still_upgradable(self):
         self.prepare_prior_release("198-r2")
         result = prepare_source(self.package)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual(json.loads((self.package / MANIFEST).read_text())["repair_version"], "198-r4")
+        self.assertEqual(json.loads((self.package / MANIFEST).read_text())["repair_version"], "198-r5")
 
     def test_complete_prior_preparation_is_upgraded_and_stale_manifest_fails(self):
         prior = self.prepare_prior_release()
         manifest_path = self.package / MANIFEST
         result = prepare_source(self.package)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual(json.loads(manifest_path.read_text())["repair_version"], "198-r4")
+        self.assertEqual(json.loads(manifest_path.read_text())["repair_version"], "198-r5")
         manifest_path.write_text(json.dumps(prior), encoding="utf-8")
         before = self.snapshot()
         result = prepare_source(self.package)
@@ -397,7 +413,7 @@ class SourceIntegration(unittest.TestCase):
 
         result = prepare_source(self.package)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual(json.loads((self.package / MANIFEST).read_text())["repair_version"], "198-r4")
+        self.assertEqual(json.loads((self.package / MANIFEST).read_text())["repair_version"], "198-r5")
 
     def test_manifest_write_failure_rolls_back_first_preparation(self):
         self.assert_manifest_write_failure_rolls_back_and_allows_retry()
@@ -467,13 +483,13 @@ class SourceIntegration(unittest.TestCase):
                     payload = gzip.compress(containers.tar_bytes(data_files(damage)))
                     artifact = self.package.parent / ("compiled." + kind)
                     if kind == "ipk":
-                        control = b"Package: luci-app-ssr-plus\nVersion: 198-4\nArchitecture: all\n"
+                        control = b"Package: luci-app-ssr-plus\nVersion: 198-5\nArchitecture: all\n"
                         artifact.write_bytes(containers.ar_bytes([
                             ("debian-binary", b"2.0\n"),
                             ("control.tar.gz", gzip.compress(containers.tar_bytes([("control", control, 0o644)]))),
                             ("data.tar.gz", payload)]))
                     else:
-                        info = b"pkgname = luci-app-ssr-plus\npkgver = 198-r4\narch = all\n"
+                        info = b"pkgname = luci-app-ssr-plus\npkgver = 198-r5\narch = all\n"
                         artifact.write_bytes(gzip.compress(containers.tar_bytes([(".PKGINFO", info, 0o644)])) + payload)
                     result = subprocess.run([os.sys.executable, str(ROOT / "wrt_core/ssrplus_verify.py"),
                         "package", "--manifest", str(expected), "--package", str(artifact)],
@@ -550,7 +566,9 @@ class ProductionFeedIntegration(unittest.TestCase):
             "root/etc/init.d/shadowsocksr", "root/usr/share/shadowsocksr/chinaipset.sh",
             "root/usr/share/shadowsocksr/update.lua",
             "root/usr/share/shadowsocksr/update_components.sh", "luasrc/controller/shadowsocksr.lua",
-            "luasrc/view/shadowsocksr/component.htm", "po/zh_Hans/ssr-plus.po"}
+            "luasrc/view/shadowsocksr/component.htm", "po/zh_Hans/ssr-plus.po",
+            "luasrc/view/shadowsocksr/servers_subscribe_url_style.htm",
+            "luasrc/view/shadowsocksr/subscribe_schedule_compact.htm"}
         self.assertEqual({name for name in before if before[name][:2] != after[name][:2]}, expected_changes)
         expected_modes = {"root/etc/hotplug.d/iface/99-ssrplus-pppoe",
             *("root/usr/share/shadowsocksr/" + name for name in (

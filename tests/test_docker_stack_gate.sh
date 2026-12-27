@@ -202,7 +202,7 @@ fi
 preview=$(cd "$repo_root" && ./build.sh cmcc_rax3000m_immwrt config_preview)
 [[ $preview == *"Docker stack selected: 0"* ]] || fail "cmcc_rax3000m_immwrt should not select Docker"
 
-preclone_sha=78eb1c4aeb24ef3f48676a682255beb7fa31bc8b
+preclone_sha=b84931d5b1951dbbf320bb0f5d0c0e8dfbba4948
 preview=$(cd "$repo_root" && PRECLONE_COMMIT_HASH="$preclone_sha" ./build.sh cmcc_rax3000m_immwrt config_preview)
 [[ $preview == *"Source commit: $preclone_sha"* ]] || fail "config preview must report the frozen pre-clone source commit"
 

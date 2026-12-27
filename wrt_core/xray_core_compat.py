@@ -4,6 +4,7 @@
 Original: fw876/helloworld 45893d778767f3bdb2fcb6e873cf8f9a667d94d4, r2.
 UPX: 20756eaad8aa61ce7168dad90b56db2d7c81063c, xray-core/Makefile only, r3.
 Cronet flags: fa29e87710fef1c2eeb7c38bcca62996f0798ef2, Naive branch only, r4.
+Standalone build: 4d3607141e80b3f49714e7776ea29180664bf8df, no Go source staging, r5.
 The ten original core patches and fw876r2 test-core identity remain unchanged.
 """
 import argparse
@@ -26,7 +27,8 @@ SOURCE_COMMIT = "45893d778767f3bdb2fcb6e873cf8f9a667d94d4"
 UPX_COMMIT = "20756eaad8aa61ce7168dad90b56db2d7c81063c"
 UPX_RECIPE_BLOB = "98f541c95e36200441a08374b9e06507e57cf64d"
 CRONET_COMMIT = "fa29e87710fef1c2eeb7c38bcca62996f0798ef2"
-PREPARED_RECIPE_SHA256 = "5fad25b15d48821960d87c689c08390ec3b19c3dc68efca80d61b38267b03d0c"
+PREPARED_RECIPE_SHA256 = "3822569b578d5acc90e0ce4773a4b8df523a294678b59b620a54b23717e0ec28"
+CRONET_RECIPE_SHA256 = "5fad25b15d48821960d87c689c08390ec3b19c3dc68efca80d61b38267b03d0c"
 # SHA-256 of sorted [path, mode, sha256] triples in the reviewed source lock.
 REVIEWED_FILES_SHA256 = "061fc0c4c9d353864b701cf219c225e5030fa7400abf20e453475ff2ffc8d314"
 RAW = DEFAULT_SOURCES / "packages/xray-core"
@@ -87,7 +89,7 @@ def upx_recipe(original):
     return result
 
 
-def prepared_recipe(prior):
+def cronet_recipe(prior):
     """Take the exact Cronet hunk and retain the previously reviewed UPX recipe."""
     anchor = b"ifeq ($(CONFIG_XRAY_CORE_NAIVE),y)\n  GO_PKG_TAGS+=with_naive_outbound\n"
     allowance = (b"  # Cronet selects its static archive by filename, which cgo rejects by default.\n"
@@ -95,13 +97,29 @@ def prepared_recipe(prior):
     if prior.count(anchor) != 1 or prior.count(b"PKG_RELEASE:=3\n") != 1:
         raise ValueError("Xray reviewed Cronet backport anchor changed")
     result = prior.replace(anchor, anchor + allowance).replace(b"PKG_RELEASE:=3\n", b"PKG_RELEASE:=4\n")
-    if hashlib.sha256(result).hexdigest() != PREPARED_RECIPE_SHA256:
+    if hashlib.sha256(result).hexdigest() != CRONET_RECIPE_SHA256:
         raise ValueError("Xray derived Makefile differs from reviewed Cronet backport")
     return result
 
 
+def standalone_recipe(cronet):
+    """Do not stage the sources of this standalone executable into the Go SDK."""
+    anchor = b"include $(TOPDIR)/feeds/packages/lang/golang/golang-package.mk\n"
+    block = b"""
+# Xray is a standalone executable. Staging its Go sources can copy stale
+# dependency symlinks back into the same import path on incremental builds.
+Build/InstallDev:=
+"""
+    if cronet.count(anchor) != 1 or cronet.count(b"PKG_RELEASE:=4\n") != 1:
+        raise ValueError("Xray reviewed standalone build anchor changed")
+    result = cronet.replace(anchor, anchor + block).replace(b"PKG_RELEASE:=4\n", b"PKG_RELEASE:=5\n")
+    if hashlib.sha256(result).hexdigest() != PREPARED_RECIPE_SHA256:
+        raise ValueError("Xray derived Makefile differs from reviewed standalone backport")
+    return result
+
+
 def prepare(package_dir, go_recipe):
-    """Validate the original or either complete derived tree; publish atomically."""
+    """Validate the original or each complete derived tree; publish atomically."""
     check_go(go_recipe)
     package_dir = Path(package_dir)
     for protected in (DEFAULT_SOURCES, Path(__file__).resolve().parents[1] / "maintenance"):
@@ -117,14 +135,15 @@ def prepare(package_dir, go_recipe):
     verify_staged(DEFAULT_SOURCES, "xray-core", RAW)
     original = (RAW / "Makefile").read_bytes()
     prior = upx_recipe(original)
-    prepared = prepared_recipe(prior)
+    cronet = cronet_recipe(prior)
+    prepared = standalone_recipe(cronet)
     if package_dir.is_symlink() or not package_dir.is_dir():
         raise ValueError("Xray build source is not a regular package directory")
     recipe = package_dir / "Makefile"
     if recipe.is_symlink() or not recipe.is_file():
         raise ValueError("Xray Makefile is not a regular file")
     current = recipe.read_bytes()
-    if current not in (original, prior, prepared):
+    if current not in (original, prior, cronet, prepared):
         raise ValueError("Xray build source has unreviewed drift: Makefile")
     if current == original:
         verify_staged(DEFAULT_SOURCES, "xray-core", package_dir)

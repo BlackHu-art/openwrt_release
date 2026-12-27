@@ -44,7 +44,9 @@ build.sh：设备/模式与 fragments → 判断 Docker 选择
 [`tests/fixtures/`](../../tests/fixtures/) 是固定回归输入，与参考快照和生产输入分别维护。
 受管的是包装配方及随包文件，并不代表核心源码归档、二进制和所有 feeds 已内嵌或全部固定。
 
-SmartDNS 包装仓库仍从 `ZqinKing/openwrt-smartdns` 获取，但 `update_smartdns` 在克隆后 fetch、checkout 并核对固定提交 `cdf0de1d3e64984ea2c56ec873f233495ddb1de0`，随后才执行 WebUI 下载兼容、优化补丁和 CC 修正。当前核心配方仍为 `1.2025.47-r1`，未升级到默认分支的新配方 48.4；LuCI 来源仍为 `pymumu/luci-app-smartdns`，插件选择与配置保持不变。此 pin 与原始快照、归档身份和补丁须一起审核更新，不能跳过源码漂移检查。失败背景及核验边界见 [SmartDNS 来源固定说明](../source-download-compat.md#smartdns-包装来源固定)。
+`custom_feed.sh` 中的 `kenzok8/small-package` 使用完整提交。升级前核对 [OpenClash 子树](../../wrt_core/compat/openclash-runtime/sources.json)、AdGuard Home 两份归档以及启用的其他外部包。
+
+SmartDNS 包装仓库仍从 `ZqinKing/openwrt-smartdns` 获取，但 `update_smartdns` 在克隆后 fetch、checkout 并核对固定提交 `cdf0de1d3e64984ea2c56ec873f233495ddb1de0`，随后才执行 WebUI 下载兼容、优化补丁和 CC 修正。当前核心配方仍为 `1.2025.47-r1`，LuCI 固定为 `pymumu/luci-app-smartdns@b98e23898f0d8b4432ae6a0a79e26ecc9b3ed555`，插件选择与配置保持不变。此 pin 与原始快照、归档身份和补丁须一起审核更新，不能跳过源码漂移检查。失败背景及核验边界见 [SmartDNS 来源固定说明](../source-download-compat.md#smartdns-包装来源固定)。
 
 ## 当前 SSR／核心边界
 

@@ -10,8 +10,8 @@
 | --- | --- | --- |
 | VIKINGYFY / main，原五个 IPQ60xx pin | `3fd1e27a511851b41cf082b067b60099e8e026c4` | legacy-master |
 | VIKINGYFY / main，其余三个配置 | `f9b0ce7650fdcc7f4793256a3ae43c1132e2bc49` | legacy-master |
-| LiBwrt / 25.12-nss，四个配置 | `0baf5dbda5951e2b907e8245492ff1e15cfd7bb1` | openwrt-25.12 |
-| ImmortalWrt / master，四个配置 | `78eb1c4aeb24ef3f48676a682255beb7fa31bc8b` | master |
+| LiBwrt / 25.12-nss，四个配置 | `9a3d1a960d4bf751933c377cf7f2197e4f060a30` | openwrt-25.12 |
+| ImmortalWrt / master，四个配置 | `b84931d5b1951dbbf320bb0f5d0c0e8dfbba4948` | master |
 | ZqinKing / w1701k | `f3c2e62e436b999aa1b732199fabd4eeffd8dca6` | master |
 | padavanonly / openwrt-24.10-6.6 | `c377f2a9263b499a6656a290481e19a9824629ea` | openwrt-24.10 |
 
@@ -40,8 +40,9 @@ cargo-vendor 协议；24.10、25.12 锁定的 packages 也没有这些新接口�
 和 [cargo-vendor 下载方法](https://github.com/immortalwrt/immortalwrt/commit/6362669c096b615a6ec0fa9b2b713aa69560ff8b)，
 因此配套 packages
 [`1b1c520da8b5249c6c902e42bf6685c21c5e4d55`](https://github.com/immortalwrt/packages/commit/1b1c520da8b5249c6c902e42bf6685c21c5e4d55)。
-维护分支 packages 分别固定为 25.12 的 `8d87bed9f6714dfdafe807aedf63f0a35e36b8cc`
-和 24.10 的 `e05f5b7af7951c3ec5013a921f22c93b9c8f27f0`。
+后续主线已[移除 feed 中的 Rust 工具链](https://github.com/immortalwrt/packages/commit/3a9f8b5d422b2f1f9913b1f4411b22cb9fd12cb4)。当前 QuickFile、SmartDNS 和 shadowsocks-rust 仍需要该路径，故主线保留上述快照。
+维护分支 packages 分别固定为 25.12 的 `d9d90fbce5d96da98e82d631cdc9601fca70882b`
+和 24.10 的 `c9704be2555700c0a887c1be6e6af8266eb7cd26`。
 
 master video 使用 [`55ed35b1`](https://github.com/openwrt/video/commit/55ed35b106afe87ce287fc5362509460d395a80f) 配套新版 Rust 构建规则。
 legacy-master video 保留

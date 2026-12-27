@@ -6,7 +6,7 @@ on:
     inputs:
       model:
         required: true
-        description: Device Model
+        description: Device Model (all builds every configuration)
         type: choice
         default: jdcloud_ipq60xx_immwrt
         options:
@@ -28,6 +28,7 @@ on:
           - zn_m2_libwrt
           - x64_immwrt
           - supergateway_s20m_immwrt
+          - all
       build_mode:
         required: false
         description: Full firmware build or source/configuration validation
@@ -45,6 +46,9 @@ on:
         description: Remove default config fragments, comma separated
         default: ""
 
+permissions:
+  contents: read
+
 env:
   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -52,11 +56,24 @@ jobs:
   ssrplus-gate:
     uses: ./.github/workflows/test_ssrplus.yml
 
+  devices:
+    runs-on: ubuntu-24.04
+    outputs:
+      models: ${{ steps.select.outputs.models }}
+    steps:
+      - uses: actions/checkout@v7.0.0
+      - id: select
+        env:
+          SELECTED: ${{ inputs.model }}
+        run: python3 wrt_core/ci/firmware_outputs.py matrix "$SELECTED" >> "$GITHUB_OUTPUT"
+
   build:
-    needs: ssrplus-gate
+    needs: [ssrplus-gate, devices]
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-24.04]
+        model: ${{ fromJSON(needs.devices.outputs.models) }}
     runs-on: ${{ matrix.os }}
 
     steps:
@@ -94,7 +111,9 @@ jobs:
           echo "REMOVE_CONFIG_FRAGMENTS_KEY=$(sanitize_cache_key_part "$RAW_REMOVE_CONFIG_FRAGMENTS")" >> $GITHUB_ENV
 
       - name: Pre Clone
-        run: ./wrt_core/pre_clone_action.sh ${{ inputs.model }}
+        env:
+          BUILD_DEVICE: ${{ matrix.model }}
+        run: ./wrt_core/pre_clone_action.sh "$BUILD_DEVICE"
 
       - name: Cache Dependencies
         if: ${{ inputs.build_mode != 'config_only' }}
@@ -103,10 +122,10 @@ jobs:
           path: |
             ./action_build/.ccache
             ./action_build/staging_dir
-          key: ${{ matrix.os }}-${{ inputs.model }}-${{ env.REPO_HASH }}-${{ env.ADD_CONFIG_FRAGMENTS_KEY }}-${{ env.REMOVE_CONFIG_FRAGMENTS_KEY }}-${{ env.BUILD_DATE }}
+          key: ${{ matrix.os }}-${{ matrix.model }}-${{ env.REPO_HASH }}-${{ env.ADD_CONFIG_FRAGMENTS_KEY }}-${{ env.REMOVE_CONFIG_FRAGMENTS_KEY }}-${{ env.BUILD_DATE }}
           restore-keys: |
-            ${{ matrix.os }}-${{ inputs.model }}-${{ env.REPO_HASH }}-${{ env.ADD_CONFIG_FRAGMENTS_KEY }}-${{ env.REMOVE_CONFIG_FRAGMENTS_KEY }}-
-            ${{ matrix.os }}-${{ inputs.model }}-${{ env.REPO_HASH }}-
+            ${{ matrix.os }}-${{ matrix.model }}-${{ env.REPO_HASH }}-${{ env.ADD_CONFIG_FRAGMENTS_KEY }}-${{ env.REMOVE_CONFIG_FRAGMENTS_KEY }}-
+            ${{ matrix.os }}-${{ matrix.model }}-${{ env.REPO_HASH }}-
 
       - name: Refresh the cache
         if: ${{ inputs.build_mode != 'config_only' }}
@@ -148,7 +167,7 @@ jobs:
         env:
           ADD_CONFIG_FRAGMENTS: ${{ inputs.add_fragments }}
           REMOVE_CONFIG_FRAGMENTS: ${{ inputs.remove_fragments }}
-          BUILD_DEVICE: ${{ inputs.model }}
+          BUILD_DEVICE: ${{ matrix.model }}
           BUILD_MODE: ${{ inputs.build_mode }}
         run: |
           case "${BUILD_MODE:-firmware}" in
@@ -157,21 +176,42 @@ jobs:
             *) echo "Unknown build mode: $BUILD_MODE" >&2; exit 2 ;;
           esac
 
+      - name: Select Packit Rootfs
+        if: ${{ inputs.build_mode != 'config_only' && matrix.model == 'n1_immwrt' }}
+        run: bash ./wrt_core/ci/select_packit_rootfs.sh
+
+      - name: Package OpenWrt Firmware
+        if: ${{ inputs.build_mode != 'config_only' && matrix.model == 'n1_immwrt' }}
+        uses: unifreq/openwrt_packit@8007d3efd49bb42aa20c5755a50af21dc7a438e1
+        env:
+          OPENWRT_ARMVIRT: ${{ env.OPENWRT_ARMVIRT }}
+          PACKAGE_SOC: s905d
+          KERNEL_VERSION_NAME: 6.6.y
+          WHOAMI: ZqinKing
+
+      - name: Verify Firmware
+        id: verified
+        if: ${{ inputs.build_mode != 'config_only' }}
+        env:
+          BUILD_DEVICE: ${{ matrix.model }}
+        run: python3 wrt_core/ci/firmware_outputs.py verify "$BUILD_DEVICE"
+
       # Cache retention is handled by Actions. Upload successful outputs
       # before diagnostics so runner housekeeping cannot hide a usable build.
       - name: Upload Firmware
         if: ${{ inputs.build_mode != 'config_only' }}
         uses: actions/upload-artifact@v7.0.1
         with:
-          name: ${{ env.BUILD_DATE }}_${{ inputs.model }}
-          path: ./firmware/*.*
+          name: ${{ env.BUILD_DATE }}_${{ matrix.model }}_${{ github.run_attempt }}
+          path: ${{ steps.verified.outputs.directory }}/*.*
+          compression-level: 0
           if-no-files-found: error
 
       - name: Upload Prepared Configuration
         if: ${{ inputs.build_mode == 'config_only' }}
         uses: actions/upload-artifact@v7.0.1
         with:
-          name: prepared-config-${{ inputs.model }}-${{ github.run_id }}
+          name: prepared-config-${{ matrix.model }}-${{ github.run_id }}
           include-hidden-files: true
           path: |
             ./action_build/.config
@@ -185,7 +225,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7.0.1
         with:
-          name: build-logs-${{ inputs.model }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: build-logs-${{ matrix.model }}-${{ github.run_id }}-${{ github.run_attempt }}
           compression-level: 1
           path: ./action_build/logs/
           if-no-files-found: ignore

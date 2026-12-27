@@ -3,8 +3,8 @@
   "source": {
     "repository": "kenzok8/small-package",
     "upstream_path": "luci-app-openclash",
-    "tracking": "rolling",
-    "reviewed_snapshot_commit": "3d5609257639ed76aaacdeffe242343d51265fea",
+    "tracking": "pinned",
+    "reviewed_snapshot_commit": "02f442c8167f8cb1ef994c2c7e3d1f3639362d10",
     "reviewed_subtree": "d544bd03cdaae26d19836bd911875458ba9cae76",
     "version": "0.48.002"
   },

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "reviewed_at": "2026-12-19",
+  "reviewed_at": "2026-12-27",
   "review_note": "Immutable core and feed inputs; no rolling fallback. See docs/feed-source-lock.md for compatibility evidence and update procedure.",
   "cores": [
     {
@@ -21,18 +21,18 @@
     },
     {
       "url": "https://github.com/LiBwrt/openwrt-6.x.git",
-      "commit": "0baf5dbda5951e2b907e8245492ff1e15cfd7bb1",
+      "commit": "9a3d1a960d4bf751933c377cf7f2197e4f060a30",
       "branch": "25.12-nss",
       "feed_set": "openwrt-25.12",
-      "provenance": "https://github.com/LiBwrt/openwrt-6.x/commit/0baf5dbda5951e2b907e8245492ff1e15cfd7bb1",
+      "provenance": "https://github.com/LiBwrt/openwrt-6.x/commit/9a3d1a960d4bf751933c377cf7f2197e4f060a30",
       "reason": "Retain upstream maintenance feed branches and NSS sources."
     },
     {
       "url": "https://github.com/immortalwrt/immortalwrt.git",
-      "commit": "78eb1c4aeb24ef3f48676a682255beb7fa31bc8b",
+      "commit": "b84931d5b1951dbbf320bb0f5d0c0e8dfbba4948",
       "branch": "master",
       "feed_set": "master",
-      "provenance": "https://github.com/immortalwrt/immortalwrt/commit/78eb1c4aeb24ef3f48676a682255beb7fa31bc8b",
+      "provenance": "https://github.com/immortalwrt/immortalwrt/commit/b84931d5b1951dbbf320bb0f5d0c0e8dfbba4948",
       "reason": "Core contains Rust helpers and cargo-vendor download methods used by current packages master."
     },
     {
@@ -69,9 +69,9 @@
       },
       "routing": {
         "url": "https://github.com/openwrt/routing.git",
-        "commit": "ea8633da9c461a9bdc62a0323439d31180762e03",
+        "commit": "519acc39b13a55272937b13dee6c837c9dba1a8d",
         "branch": "master",
-        "provenance": "https://github.com/openwrt/routing/commit/ea8633da9c461a9bdc62a0323439d31180762e03"
+        "provenance": "https://github.com/openwrt/routing/commit/519acc39b13a55272937b13dee6c837c9dba1a8d"
       },
       "telephony": {
         "url": "https://github.com/openwrt/telephony.git",
@@ -87,9 +87,9 @@
       },
       "openwrt_bandix": {
         "url": "https://github.com/timsaya/openwrt-bandix.git",
-        "commit": "0760d1f5b52d1a2317dfd171ab00fe6543a9a0c4",
+        "commit": "03fb19ca9794b664523977b0121573a813666913",
         "branch": "main",
-        "provenance": "https://github.com/timsaya/openwrt-bandix/commit/0760d1f5b52d1a2317dfd171ab00fe6543a9a0c4",
+        "provenance": "https://github.com/timsaya/openwrt-bandix/commit/03fb19ca9794b664523977b0121573a813666913",
         "append": true
       },
       "luci_app_bandix": {
@@ -109,15 +109,15 @@
       },
       "luci": {
         "url": "https://github.com/immortalwrt/luci.git",
-        "commit": "5ee584a3bab1e8766c1adc9e0aae260ee766584d",
+        "commit": "d350e7c51abb1a82488bc9c90ba65e4c5604e8b9",
         "branch": "master",
-        "provenance": "https://github.com/immortalwrt/luci/commit/5ee584a3bab1e8766c1adc9e0aae260ee766584d"
+        "provenance": "https://github.com/immortalwrt/luci/commit/d350e7c51abb1a82488bc9c90ba65e4c5604e8b9"
       },
       "routing": {
         "url": "https://github.com/openwrt/routing.git",
-        "commit": "ea8633da9c461a9bdc62a0323439d31180762e03",
+        "commit": "519acc39b13a55272937b13dee6c837c9dba1a8d",
         "branch": "master",
-        "provenance": "https://github.com/openwrt/routing/commit/ea8633da9c461a9bdc62a0323439d31180762e03"
+        "provenance": "https://github.com/openwrt/routing/commit/519acc39b13a55272937b13dee6c837c9dba1a8d"
       },
       "telephony": {
         "url": "https://github.com/openwrt/telephony.git",
@@ -133,9 +133,9 @@
       },
       "openwrt_bandix": {
         "url": "https://github.com/timsaya/openwrt-bandix.git",
-        "commit": "0760d1f5b52d1a2317dfd171ab00fe6543a9a0c4",
+        "commit": "03fb19ca9794b664523977b0121573a813666913",
         "branch": "main",
-        "provenance": "https://github.com/timsaya/openwrt-bandix/commit/0760d1f5b52d1a2317dfd171ab00fe6543a9a0c4",
+        "provenance": "https://github.com/timsaya/openwrt-bandix/commit/03fb19ca9794b664523977b0121573a813666913",
         "append": true
       },
       "luci_app_bandix": {
@@ -149,21 +149,21 @@
     "openwrt-25.12": {
       "packages": {
         "url": "https://github.com/immortalwrt/packages.git",
-        "commit": "8d87bed9f6714dfdafe807aedf63f0a35e36b8cc",
+        "commit": "d9d90fbce5d96da98e82d631cdc9601fca70882b",
         "branch": "openwrt-25.12",
-        "provenance": "https://github.com/immortalwrt/packages/commit/8d87bed9f6714dfdafe807aedf63f0a35e36b8cc"
+        "provenance": "https://github.com/immortalwrt/packages/commit/d9d90fbce5d96da98e82d631cdc9601fca70882b"
       },
       "luci": {
         "url": "https://github.com/immortalwrt/luci.git",
-        "commit": "f3a8385c9ed93ded6a6ed61ee481a08d6864dc99",
+        "commit": "5dac2a419ba34bf1c300a7aa54e0afc09489515d",
         "branch": "openwrt-25.12",
-        "provenance": "https://github.com/immortalwrt/luci/commit/f3a8385c9ed93ded6a6ed61ee481a08d6864dc99"
+        "provenance": "https://github.com/immortalwrt/luci/commit/5dac2a419ba34bf1c300a7aa54e0afc09489515d"
       },
       "routing": {
         "url": "https://github.com/openwrt/routing.git",
-        "commit": "bfe1c696846e6c5bf69df97d155f639879cf9729",
+        "commit": "373928afa46e63cbe273d037397b7ba52a47fb23",
         "branch": "openwrt-25.12",
-        "provenance": "https://github.com/openwrt/routing/commit/bfe1c696846e6c5bf69df97d155f639879cf9729"
+        "provenance": "https://github.com/openwrt/routing/commit/373928afa46e63cbe273d037397b7ba52a47fb23"
       },
       "telephony": {
         "url": "https://github.com/openwrt/telephony.git",
@@ -191,9 +191,9 @@
       },
       "openwrt_bandix": {
         "url": "https://github.com/timsaya/openwrt-bandix.git",
-        "commit": "0760d1f5b52d1a2317dfd171ab00fe6543a9a0c4",
+        "commit": "03fb19ca9794b664523977b0121573a813666913",
         "branch": "main",
-        "provenance": "https://github.com/timsaya/openwrt-bandix/commit/0760d1f5b52d1a2317dfd171ab00fe6543a9a0c4",
+        "provenance": "https://github.com/timsaya/openwrt-bandix/commit/03fb19ca9794b664523977b0121573a813666913",
         "append": true
       },
       "luci_app_bandix": {
@@ -207,21 +207,21 @@
     "openwrt-24.10": {
       "packages": {
         "url": "https://github.com/immortalwrt/packages.git",
-        "commit": "e05f5b7af7951c3ec5013a921f22c93b9c8f27f0",
+        "commit": "c9704be2555700c0a887c1be6e6af8266eb7cd26",
         "branch": "openwrt-24.10",
-        "provenance": "https://github.com/immortalwrt/packages/commit/e05f5b7af7951c3ec5013a921f22c93b9c8f27f0"
+        "provenance": "https://github.com/immortalwrt/packages/commit/c9704be2555700c0a887c1be6e6af8266eb7cd26"
       },
       "luci": {
         "url": "https://github.com/immortalwrt/luci.git",
-        "commit": "fc5bc1c208cbdc6c32a796abc4963a2bddc10ca9",
+        "commit": "ae91dc6da042e94d8bcb1b4196c7d07374149e53",
         "branch": "openwrt-24.10",
-        "provenance": "https://github.com/immortalwrt/luci/commit/fc5bc1c208cbdc6c32a796abc4963a2bddc10ca9"
+        "provenance": "https://github.com/immortalwrt/luci/commit/ae91dc6da042e94d8bcb1b4196c7d07374149e53"
       },
       "routing": {
         "url": "https://github.com/openwrt/routing.git",
-        "commit": "6310a34d521da859ad577ab734afef85304c25d8",
+        "commit": "bf42dc68ac85371b348b2ddc46f34bfa5f81239c",
         "branch": "openwrt-24.10",
-        "provenance": "https://github.com/openwrt/routing/commit/6310a34d521da859ad577ab734afef85304c25d8"
+        "provenance": "https://github.com/openwrt/routing/commit/bf42dc68ac85371b348b2ddc46f34bfa5f81239c"
       },
       "telephony": {
         "url": "https://github.com/openwrt/telephony.git",
@@ -231,9 +231,9 @@
       },
       "openwrt_bandix": {
         "url": "https://github.com/timsaya/openwrt-bandix.git",
-        "commit": "0760d1f5b52d1a2317dfd171ab00fe6543a9a0c4",
+        "commit": "03fb19ca9794b664523977b0121573a813666913",
         "branch": "main",
-        "provenance": "https://github.com/timsaya/openwrt-bandix/commit/0760d1f5b52d1a2317dfd171ab00fe6543a9a0c4",
+        "provenance": "https://github.com/timsaya/openwrt-bandix/commit/03fb19ca9794b664523977b0121573a813666913",
         "append": true
       },
       "luci_app_bandix": {

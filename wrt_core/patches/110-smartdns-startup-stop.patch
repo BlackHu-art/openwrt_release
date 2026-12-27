@@ -1,0 +1,90 @@
+From 30f65fe5a5645b10d8fb75f4993e39a3b64dd0a7 Mon Sep 17 00:00:00 2001
+Subject: [PATCH] smartdns: do not lose a stop signal that arrives during startup
+
+Origin: https://github.com/smartdns/smartdns/commit/30f65fe5a5645b10d8fb75f4993e39a3b64dd0a7
+Backported to pinned core 136c0c2690138d6dedd8b520281aafe49112643f.
+
+diff --git a/src/dns_server/dns_server.c b/src/dns_server/dns_server.c
+index a7a9cb4..d6cda2d 100644
+--- a/src/dns_server/dns_server.c
++++ b/src/dns_server/dns_server.c
+@@ -68,12 +68,19 @@
+ #include <sys/eventfd.h>
+ 
+ static int is_server_init;
++/* A stop during the start must outlast dns_server_init, which resets the server state. */
++static int server_stop_requested;
+ struct dns_server server;
+ 
+ static void _dns_server_wakeup_thread(void)
+ {
+ 	uint64_t u = 1;
+ 	int unused __attribute__((unused));
++
++	if (server.event_fd <= 0) {
++		/* stopped before the wakeup event exists */
++		return;
++	}
+ 	unused = write(server.event_fd, &u, sizeof(u));
+ }
+ 
+@@ -961,6 +968,10 @@ int dns_server_init(void)
+ 
+ 	server.epoll_fd = epollfd;
+ 	atomic_set(&server.run, 1);
++	/* checked after run is set: a stop between the two lines is not lost either */
++	if (__atomic_load_n(&server_stop_requested, __ATOMIC_SEQ_CST)) {
++		atomic_set(&server.run, 0);
++	}
+ 
+ 	if (dns_server_start() != 0) {
+ 		tlog(TLOG_ERROR, "start service failed.\n");
+@@ -1008,8 +1019,15 @@ errout:
+ 	return -1;
+ }
+ 
++void dns_server_prepare_start(void)
++{
++	/* a stop of the previous run in this process does not apply to the next one */
++	__atomic_store_n(&server_stop_requested, 0, __ATOMIC_SEQ_CST);
++}
++
+ void dns_server_stop(void)
+ {
++	__atomic_store_n(&server_stop_requested, 1, __ATOMIC_SEQ_CST);
+ 	atomic_set(&server.run, 0);
+ 	_dns_server_wakeup_thread();
+ }
+diff --git a/src/smartdns.c b/src/smartdns.c
+index 02ab8ca..04421b9 100644
+--- a/src/smartdns.c
++++ b/src/smartdns.c
+@@ -1235,6 +1235,7 @@ int smartdns_main(int argc, char *argv[])
+ 	tlog_set_early_printf(1, 1, 1);
+ 	tlog_reg_early_printf_output_callback(_smartdns_tlog_output_syslog_callback, 1, NULL);
+ 
++	dns_server_prepare_start();
+ 	ret = dns_server_load_conf(config_file);
+ 	if (ret != 0) {
+ 		fprintf(stderr, "load config failed.\n");
+@@ -1351,6 +1352,7 @@ int smartdns_server_run(const char *config_file)
+ {
+ 	int ret = -1;
+ 
++	dns_server_prepare_start();
+ 	ret = dns_server_load_conf(config_file);
+ 	if (ret != 0) {
+ 		fprintf(stderr, "load config failed.\n");
+diff --git a/src/include/smartdns/dns_server.h b/src/include/smartdns/dns_server.h
+index 6d5b4fd..7d0d503 100644
+--- a/src/include/smartdns/dns_server.h
++++ b/src/include/smartdns/dns_server.h
+@@ -41,6 +41,8 @@ void dns_server_check_ipv6_ready(void);
+ 
+ int dns_server_init(void);
+ 
++void dns_server_prepare_start(void);
++
+ int dns_server_run(void);
+ 
+ int dns_server_start(void);

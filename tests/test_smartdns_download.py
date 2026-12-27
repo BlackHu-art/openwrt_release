@@ -36,13 +36,13 @@ CORE_ARCHIVE_NAME = CORE_PREFIX + '.tar.gz'
 CORE_ARCHIVE_SHA256 = 'fd7bfb126ba15764d89a3a57efbea67602105a7bf394f81b7b5dd81693ddc5cb'
 CORE_TREE = '4f7381b2b6778f5f6b96d7e2dbdf7167753d2b52'
 CORE_TIMESTAMP = 1769178721
-MODERN_COMMIT = '0baf5dbda5951e2b907e8245492ff1e15cfd7bb1'
+MODERN_COMMIT = '9a3d1a960d4bf751933c377cf7f2197e4f060a30'
 MODERN_URL = 'https://raw.githubusercontent.com/LiBwrt/openwrt-6.x/' + MODERN_COMMIT + '/'
 MODERN_FILES = {
     'include/download.mk': 'd06a7ba7746d65121bd6d374dcad1e4fca359b675f23fe5b89522849fe99077f',
     'scripts/download.pl': 'd0c58207bca31c52f9a6fdf35dbd28ce67d069ba860255705b808bf24e05d663',
     'scripts/dl_github_archive.py': 'b1a5d9bb356c8931d26ff4c87786c4238559f3d92d1090199e21cd2b57ab5dad',
-    'scripts/projectsmirrors.json': 'dbc6449558d25f51af0d746b4558d509feaffcdf2939671aaa505a21b8e780f2',
+    'scripts/projectsmirrors.json': '0f0c7b9cd9299d5999eafa9365a2857b110ba271a30d08fba49cf239b93ae470',
 }
 PREFIX = 'smartdns-webui'
 ARCHIVE_NAME = 'smartdns-webui-1.0.0.tar.gz'
@@ -405,12 +405,27 @@ class SmartDnsCoreDownload(unittest.TestCase):
                                  '104-smartdns-expired-cache-config.patch',
                                  '105-smartdns-domain-compression.patch',
                                  '106-smartdns-mdns-query-end.patch',
-                                 '107-smartdns-duplicate-plugin.patch'):
+                                 '107-smartdns-duplicate-plugin.patch',
+                                 '108-smartdns-cname-loop.patch',
+                                 '109-smartdns-idle-wakeup.patch',
+                                 '110-smartdns-startup-stop.patch',
+                                 '111-smartdns-signal-log.patch'):
                         patch = subprocess.run(['patch', '-p1', '-F', '0', '-i',
                             str(ROOT / 'wrt_core/patches' / name)], cwd=source_dir,
                             capture_output=True, text=True, timeout=30)
                         self.assertEqual(patch.returncode, 0, patch.stdout + patch.stderr)
                     check_runtime_backports(source_dir, patched=True)
+                    # Both downloaders must supply the same verified source. Compile
+                    # the complete patched daemon once, including the public headers.
+                    if core == '25.12':
+                        build_core = subprocess.run(
+                            ['make', '-C', 'src', '-j2', 'NO_GIT_VER=1', 'VER=1.2025.47'],
+                            cwd=source_dir, capture_output=True, text=True, timeout=180)
+                        self.assertEqual(build_core.returncode, 0, build_core.stdout + build_core.stderr)
+                        version = subprocess.run([str(source_dir / 'src/smartdns'), '-v'],
+                                                 capture_output=True, text=True, timeout=10)
+                        self.assertEqual(version.returncode, 0, version.stdout + version.stderr)
+                        self.assertIn('1.2025.47', version.stdout + version.stderr)
                     print('SmartDNS canonical core ' + core + ': 445 pinned Git blobs + build directory/patch paths PASS', flush=True)
                     recipe = package / 'Makefile'
                     recipe.write_bytes(recipe.read_bytes().replace(CORE_ARCHIVE_SHA256.encode(), b'0' * 64))

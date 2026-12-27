@@ -49,9 +49,9 @@ fix_sing_box_compat() {
     [[ -f "$recipe" && ! -L "$recipe" ]] || return 1
     digest=$(sha256sum < "$recipe") || return 1
     case "${digest%% *}" in
-        6fbc5a372bb3a667aaa45f13edf001614a439e194075f4405d6c7cf18ca90c05) return 0 ;;
+        6d98eb373964297a4f6a714453ce5a19cbd25271c34eb397104f2f2d2af628b8) return 0 ;;
         f5248372261d08c98e0cfe64abde0eb4d73b631f9cceb948316fabe8bbe24246)
-            plugin_apply_patch "$package_dir" "$BASE_PATH/patches/sing-box-1.14.9.patch" ;;
+            plugin_apply_patch "$package_dir" "$BASE_PATH/patches/sing-box-1.14.10.patch" ;;
         *) echo "错误：sing-box 配方有未知改动，请核对来源。" >&2; return 1 ;;
     esac
 }

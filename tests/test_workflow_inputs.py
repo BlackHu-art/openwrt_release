@@ -32,6 +32,7 @@ for workflow in WORKFLOWS:
     restores = cache["with"]["restore-keys"].splitlines()
     assert "${{ env.REPO_HASH }}" in key
     assert all("${{ env.REPO_HASH }}" in item for item in restores)
+    model_key = "${{ inputs.model }}" if workflow.name == "release_wrt.yml" else "${{ matrix.model }}"
     if workflow.name == "release_wrt.yml":
         deletion = step_named(steps, "Delete Old Cache")["run"]
         assert "${{ env.REPO_HASH }}" in deletion
@@ -40,17 +41,20 @@ for workflow in WORKFLOWS:
             "Build WRT must be able to upload firmware with a read-only workflow token"
         )
         upload = step_named(steps, "Upload Firmware")
-        assert steps.index(upload) == steps.index(step_named(steps, "Build Firmware")) + 1
+        verify = step_named(steps, "Verify Firmware")
+        assert steps.index(upload) == steps.index(verify) + 1
+        assert steps.index(step_named(steps, "Build Firmware")) < steps.index(verify)
+        assert "${{ steps.verified.outputs.directory }}" in upload["with"]["path"]
         assert upload["with"]["if-no-files-found"] == "error"
     logs = step_named(steps, "Upload Build Logs")
     assert logs["if"] == "${{ !cancelled() }}"
     assert logs["with"]["path"] == "./action_build/logs/"
-    assert "${{ inputs.model }}" in logs["with"]["name"]
+    assert model_key in logs["with"]["name"]
     assert steps.index(logs) > steps.index(step_named(steps, "Build Firmware"))
     assert step_named(steps, "Machine Information (Post-build)")["if"] == "${{ !cancelled() }}"
     for dimension in [
         "${{ matrix.os }}",
-        "${{ inputs.model }}",
+        model_key,
         "${{ env.ADD_CONFIG_FRAGMENTS_KEY }}",
         "${{ env.REMOVE_CONFIG_FRAGMENTS_KEY }}",
         "${{ env.BUILD_DATE }}",

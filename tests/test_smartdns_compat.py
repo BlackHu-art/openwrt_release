@@ -280,6 +280,11 @@ sed() {
     command sed "$@"
 }
 git_retry() {
+    if [ "$1" = -C ] && [ "$2" = "$BUILD_DIR/feeds/luci/applications/luci-app-smartdns" ]; then
+        [ "$3 $4 $5 $6" = "fetch --depth=1 origin b98e23898f0d8b4432ae6a0a79e26ecc9b3ed555" ] || return 91
+        printf '%s\n' "$6" > "$2/pin"
+        return 0
+    fi
     if [ "$#" -eq 6 ] && [ "$1" = -C ] && \
         [ "$2" = "$BUILD_DIR/feeds/packages/net/smartdns" ] && \
         [ "$3" = fetch ] && [ "$4" = --depth=1 ] && [ "$5" = origin ]; then
@@ -313,6 +318,15 @@ git_retry() {
     esac
 }
 git() {
+    if [ "$1" = -C ] && [ "$2" = "$BUILD_DIR/feeds/luci/applications/luci-app-smartdns" ]; then
+        case "$3" in
+            checkout) [ "$4" = --detach ] && [ "$5" = "$(cat "$2/pin")" ] || return 96
+                      cp "$2/pin" "$2/HEAD" ;;
+            rev-parse) if [ "$TEST_FAILURE" = luci-head ]; then fail_io; printf '%040d\n' 0; else cat "$2/HEAD"; fi ;;
+            *) return 96 ;;
+        esac
+        return 0
+    fi
     if [ -n "$TEST_LOCAL_REPOSITORY" ]; then command git "$@"; return $?; fi
     [ "$1" = -C ] && [ "$2" = "$BUILD_DIR/feeds/packages/net/smartdns" ] || return 96
     if [ "$#" -eq 5 ] && [ "$3" = checkout ] && [ "$4" = --detach ]; then
@@ -356,10 +370,23 @@ exit "$status"
         for name in ("100-smartdns-optimize.patch", "101-smartdns-shutdown-order.patch",
                      "102-smartdns-dhcp-option.patch", "103-smartdns-serve-expired-no.patch",
                      "104-smartdns-expired-cache-config.patch", "105-smartdns-domain-compression.patch",
-                     "106-smartdns-mdns-query-end.patch", "107-smartdns-duplicate-plugin.patch"):
+                     "106-smartdns-mdns-query-end.patch", "107-smartdns-duplicate-plugin.patch",
+                     "108-smartdns-cname-loop.patch",
+                     "109-smartdns-idle-wakeup.patch",
+                     "110-smartdns-startup-stop.patch",
+                     "111-smartdns-signal-log.patch"):
             self.assertEqual((self.package / "patches" / name).read_bytes(),
                              (ROOT / "wrt_core/patches" / name).read_bytes(), name)
         self.assertTrue((self.build / "luci-clone-reached").is_file())
+
+        self.assertEqual((self.build / "feeds/luci/applications/luci-app-smartdns/HEAD").read_text().strip(),
+                         "b98e23898f0d8b4432ae6a0a79e26ecc9b3ed555")
+
+    def test_wrong_smartdns_ui_revision_stops_the_stage(self):
+        result = self.run_update(failure="luci-head", stage=True)
+        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual((self.build / "io-failure-reached").read_text().strip(), "luci-head")
+        self.assertFalse((self.build / "later-hook-reached").exists())
 
     def test_real_update_stops_before_patch_cc_and_luci_on_unreviewed_recipe(self):
         result = self.run_update(drift=True)

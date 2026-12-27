@@ -67,7 +67,8 @@ class XrayRecipeCompatibility(unittest.TestCase):
         recipe_path = self.recipe.relative_to(self.build).as_posix()
         self.assertNotEqual(after.pop(recipe_path), before.pop(recipe_path))
         self.assertEqual(after, before)
-        self.assertIn(b"PKG_RELEASE:=4\n", self.recipe.read_bytes())
+        self.assertIn(b"PKG_RELEASE:=5\n", self.recipe.read_bytes())
+        self.assertIn(b"\nBuild/InstallDev:=\n", self.recipe.read_bytes())
         self.assertIn(b"PKG_RELEASE:=2\n", (FIXTURE / "Makefile").read_bytes())
 
     def test_every_private_protocol_patch_is_required_and_verified(self):
@@ -199,7 +200,7 @@ class XrayRecipeCompatibility(unittest.TestCase):
         result = self.apply()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         prepared = self.recipe.read_bytes()
-        for changed in (prepared.replace(b"PKG_RELEASE:=4", b"PKG_RELEASE:=3"),
+        for changed in (prepared.replace(b"PKG_RELEASE:=5", b"PKG_RELEASE:=3"),
                         prepared.replace(b"-l:libcronet[.]a", b".*"),
                         prepared + b"\n# unreviewed dependency\n"):
             with self.subTest(recipe=changed[-80:]):
@@ -210,7 +211,17 @@ class XrayRecipeCompatibility(unittest.TestCase):
         result = self.apply()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         expected = self.recipe.read_bytes()
-        prior = expected.replace(b"PKG_RELEASE:=4\n", b"PKG_RELEASE:=3\n").replace(
+        cronet = expected.replace(b"PKG_RELEASE:=5\n", b"PKG_RELEASE:=4\n").replace(
+            b"\n# Xray is a standalone executable. Staging its Go sources can copy stale\n"
+            b"# dependency symlinks back into the same import path on incremental builds.\n"
+            b"Build/InstallDev:=\n", b"")
+        self.assertEqual(hashlib.sha256(cronet).hexdigest(),
+                         "5fad25b15d48821960d87c689c08390ec3b19c3dc68efca80d61b38267b03d0c")
+        self.recipe.write_bytes(cronet)
+        result = self.apply()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.recipe.read_bytes(), expected)
+        prior = cronet.replace(b"PKG_RELEASE:=4\n", b"PKG_RELEASE:=3\n").replace(
             b"  # Cronet selects its static archive by filename, which cgo rejects by default.\n"
             b"  GO_PKG_VARS+=CGO_LDFLAGS_ALLOW='-l:libcronet[.]a'\n", b"")
         blob = b"blob " + str(len(prior)).encode() + b"\0" + prior

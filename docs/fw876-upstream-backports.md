@@ -4,6 +4,11 @@
 `fw876/helloworld@45893d778767f3bdb2fcb6e873cf8f9a667d94d4`（v198.2），
 来源锁、维护区快照和插件选择不随本次补丁改变。
 
+## 2026-12-27 补充修复
+
+- [SSR Plus 订阅计划布局](https://github.com/fw876/helloworld/commit/ddb4fcc6b02d8436d07b627796721a4541828651)移除重复样式，修正 Argon 下的下拉框宽度、窄屏排列和深色模式。构建副本为 `198-r5`，支持从已核对的 r2、r3 和 r4 重新准备。
+- [Xray 独立程序构建](https://github.com/fw876/helloworld/commit/4d3607141e80b3f49714e7776ea29180664bf8df)停止把 Go 源码复制回开发目录，避免增量构建复用过期链接。构建配方派生为 `26.10.21-r5`，保留当前核心和十份补丁。
+
 ## 2026-12-19 补充修复
 
 核对到 [fw876/helloworld 的 32847d94](https://github.com/fw876/helloworld/commit/32847d941487b482b1a540d1a57a51e9b2ac94e4)。
