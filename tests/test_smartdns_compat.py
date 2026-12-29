@@ -21,6 +21,14 @@ ORIGINAL_SHA256 = "e0e6589e5031683536bda4665dcbf928cde0fe45c228f74b7ebaab02be342
 PACKAGE_COMMIT = "cdf0de1d3e64984ea2c56ec873f233495ddb1de0"
 SOURCE_COMMIT = b"3261c18b1b93d841e86d9e727557109ae71d71cd"
 ARCHIVE_HASH = b"4401734712dd034eb1088ce440d1bc64d053dfcd6f63f66c08cd48ab68593042"
+STATUS_PATH = "feeds/luci/applications/luci-app-smartdns/root/usr/libexec/smartdns-status"
+# Only the probe from b98e238 is needed. The status runner supplies the port and report function.
+STATUS_PROBE = r"""
+# BusyBox nslookup emits Server: on receipt of a reply, including SERVFAIL and NXDOMAIN.
+nslookup -type=soa -timeout=2 -retry=1 local "127.0.0.1:$port" 2>&1 | grep -q '^Server:' && report working
+
+[ "$(get bind_device)" != "1" ] || report unchecked
+"""
 
 
 def snapshot(directory):
@@ -233,6 +241,8 @@ class SmartdnsCompatibility(unittest.TestCase):
         fixture = self.temporary / "clone-fixture"
         fixture.mkdir(exist_ok=True)
         (fixture / "Makefile").write_bytes(self.original + (b"\n# upstream drift\n" if drift else b""))
+        probe = STATUS_PROBE.replace("-retry=1", "-retry=5") if failure == "luci-probe" else STATUS_PROBE
+        (fixture / "smartdns-status").write_text(probe, newline="\n")
         # Execute the real SmartDNS function and stage. Replace only unrelated
         # hooks and remote clone I/O, including the unavailable LuCI repository.
         script = r'''set -uo pipefail
@@ -311,7 +321,8 @@ git_retry() {
             ;;
         https://github.com/pymumu/luci-app-smartdns.git)
             [ "$4" = "$BUILD_DIR/feeds/luci/applications/luci-app-smartdns" ] || return 93
-            mkdir -p "$4"
+            mkdir -p "$4/root/usr/libexec"
+            cp "$TEST_FIXTURE/smartdns-status" "$4/root/usr/libexec/smartdns-status"
             touch "$BUILD_DIR/luci-clone-reached"
             ;;
         *) return 94 ;;
@@ -320,6 +331,7 @@ git_retry() {
 git() {
     if [ "$1" = -C ] && [ "$2" = "$BUILD_DIR/feeds/luci/applications/luci-app-smartdns" ]; then
         case "$3" in
+            apply) command git "$@" || return $? ;;
             checkout) [ "$4" = --detach ] && [ "$5" = "$(cat "$2/pin")" ] || return 96
                       cp "$2/pin" "$2/HEAD" ;;
             rev-parse) if [ "$TEST_FAILURE" = luci-head ]; then fail_io; printf '%040d\n' 0; else cat "$2/HEAD"; fi ;;
@@ -374,7 +386,9 @@ exit "$status"
                      "108-smartdns-cname-loop.patch",
                      "109-smartdns-idle-wakeup.patch",
                      "110-smartdns-startup-stop.patch",
-                     "111-smartdns-signal-log.patch"):
+                     "111-smartdns-signal-log.patch",
+                     "112-smartdns-download-proxy.patch",
+                     "113-smartdns-best-probe.patch"):
             self.assertEqual((self.package / "patches" / name).read_bytes(),
                              (ROOT / "wrt_core/patches" / name).read_bytes(), name)
         self.assertTrue((self.build / "luci-clone-reached").is_file())
@@ -387,6 +401,34 @@ exit "$status"
         self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual((self.build / "io-failure-reached").read_text().strip(), "luci-head")
         self.assertFalse((self.build / "later-hook-reached").exists())
+
+    def test_status_uses_busybox_even_with_a_different_nslookup_on_path(self):
+        result = self.run_update()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        code = (self.build / STATUS_PATH).read_text()
+        runner = r'''
+port=6053
+get() { echo 1; }
+report() { echo "$1"; exit 0; }
+nslookup() { echo "wrong resolver" >&2; return 1; }
+busybox() {
+    printf '%s\n' "$@" > arguments
+    echo "Server: 127.0.0.1"
+}
+'''
+        result = subprocess.run([bash_executable(), "-c", runner + code], cwd=self.build,
+                                capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "working")
+        self.assertEqual((self.build / "arguments").read_text().splitlines(),
+                         ["nslookup", "-type=soa", "-timeout=2", "-retry=1", "local", "127.0.0.1:6053"])
+        self.assertEqual(code, STATUS_PROBE.replace("\nnslookup ", "\nbusybox nslookup "))
+
+    def test_status_probe_drift_stops_before_later_hooks(self):
+        result = self.run_update(stage=True, failure="luci-probe")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse((self.build / "later-hook-reached").exists())
+        self.assertNotIn("busybox nslookup", (self.build / STATUS_PATH).read_text())
 
     def test_real_update_stops_before_patch_cc_and_luci_on_unreviewed_recipe(self):
         result = self.run_update(drift=True)

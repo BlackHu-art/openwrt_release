@@ -49,6 +49,28 @@ git_retry() {
     done
 }
 
+# Use the reviewed commit even if a branch advances between device builds.
+# Accept only a new directory or an empty temporary directory.
+checkout_package_source() {
+    local url=$1 commit=$2 dest=$3
+    shift 3
+    local fetch=(fetch --depth=1)
+    [[ $commit =~ ^[0-9a-f]{40}$ && -n $dest && ! -L $dest ]] || return 1
+    if [[ -e $dest ]]; then
+        [[ -d $dest && -z $(ls -A -- "$dest") ]] || return 1
+    fi
+    git init -q "$dest" || return 1
+    git -C "$dest" remote add origin "$url" || return 1
+    if (( $# )); then
+        fetch+=(--filter=blob:none)
+        git -C "$dest" config maintenance.auto false || return 1
+        git -C "$dest" sparse-checkout set --cone "$@" || return 1
+    fi
+    git_retry -C "$dest" "${fetch[@]}" origin "$commit" || return 1
+    git_retry -C "$dest" checkout --quiet --detach "$commit" || return 1
+    [[ $(git -C "$dest" rev-parse HEAD) == "$commit" ]]
+}
+
 curl_retry() {
     network_retry curl --retry 3 --retry-delay 2 --retry-all-errors "$@"
 }

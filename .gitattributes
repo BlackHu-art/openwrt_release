@@ -93,6 +93,7 @@
 /wrt_core/quickstart_compat.py text eol=lf
 /wrt_core/openclash_runtime_compat.py text eol=lf
 /wrt_core/compat/openclash-runtime/** text eol=lf
+/wrt_core/patches/openclash-website-queue.patch text eol=lf whitespace=-blank-at-eol,-space-before-tab
 /wrt_core/patches/oaf-runtime-safety.json text eol=lf
 /wrt_core/patches/quickstart-runtime-safety.json text eol=lf
 /tests/c_test_env.py text eol=lf

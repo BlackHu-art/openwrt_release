@@ -367,8 +367,31 @@ def verify_core_payload(path, expected):
         raise AssertionError('Canonical SmartDNS core archive differs from the pinned Git blobs')
 
 
+def check_speed_backport(source_dir, patched):
+    """Compile the actual address record and ping callback with controlled probe results."""
+    server = source_dir / 'src/dns_server'
+    address = re.search(rb'^struct dns_ip_address \{.*?^\};', (server / 'dns_server.h').read_bytes(),
+                        re.M | re.S)
+    callback = re.search(rb'^static void _dns_server_ping_result\(.*?^\}', (server / 'speed_check.c').read_bytes(),
+                         re.M | re.S)
+    if not address or not callback:
+        raise AssertionError('Missing SmartDNS address record or ping callback')
+    with tempfile.TemporaryDirectory(prefix='smartdns-speed-') as temporary:
+        directory = Path(temporary)
+        (directory / 'ping.h').write_bytes(address.group() + b'\n' + callback.group() + b'\n')
+        harness = ROOT / 'tests/fixtures/smartdns-runtime/speed.c'
+        executable = directory / 'speed'
+        subprocess.run(['cc', '-std=gnu11', '-I', str(directory), str(harness), '-o', str(executable)],
+                       check=True, timeout=60)
+        for ip in ('192.0.2.1', '::ffff:192.0.2.1', '2001:db8::1'):
+            result = subprocess.run([str(executable), ip], timeout=10)
+            if result.returncode != (0 if patched else 1):
+                raise AssertionError(f'SmartDNS late probe {ip} (patched={patched}) returned {result.returncode}')
+
+
 def check_runtime_backports(source_dir, patched):
-    """Use the verified archive directly, without vendoring three more source files."""
+    """Use the verified archive directly without vendoring additional upstream sources."""
+    check_speed_backport(source_dir, patched)
     with tempfile.TemporaryDirectory(prefix='smartdns-queries-') as temporary:
         directory = Path(temporary)
         functions = []
@@ -432,7 +455,9 @@ class SmartDnsCoreDownload(unittest.TestCase):
                                  '108-smartdns-cname-loop.patch',
                                  '109-smartdns-idle-wakeup.patch',
                                  '110-smartdns-startup-stop.patch',
-                                 '111-smartdns-signal-log.patch'):
+                                 '111-smartdns-signal-log.patch',
+                                 '112-smartdns-download-proxy.patch',
+                                 '113-smartdns-best-probe.patch'):
                         patch = subprocess.run(['patch', '-p1', '-F', '0', '-i',
                             str(ROOT / 'wrt_core/patches' / name)], cwd=source_dir,
                             capture_output=True, text=True, timeout=30)

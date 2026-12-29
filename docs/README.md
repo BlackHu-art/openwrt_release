@@ -16,7 +16,10 @@
 
 ## 当前集成说明
 
-- [2026-12-27 固件更新与全量编译](maintenance/upstream-repairs-2026-12-27.md)记录当前来源、插件修复与产物校验。
+- [正式发布与版本查询](maintenance/releases.md)说明新标签、校验清单及失败重跑规则。
+- [2026-12-29 上游修复](maintenance/upstream-repairs-2026-12-29.md)说明本轮组件更新与发布改动。
+
+- [2026-12-27 固件更新与全量编译](maintenance/upstream-repairs-2026-12-27.md)记录上轮来源、插件修复与产物校验。
 - [2026-12-19 上游更新](maintenance/upstream-repairs-2026-12-19.md)记录上一轮固件与插件变更。
 
 以下文档随实现维护，具体版本和文件身份最终以源码、来源锁和测试入口为准。

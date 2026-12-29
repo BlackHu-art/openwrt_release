@@ -1,0 +1,238 @@
+name: Build and release one verified device
+
+on:
+  workflow_call:
+    inputs:
+      model:
+        required: true
+        type: string
+      add_fragments:
+        required: false
+        type: string
+        default: ""
+      remove_fragments:
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+env:
+  BUILD_DEVICE: ${{ inputs.model }}
+
+jobs:
+  build:
+    permissions:
+      contents: read
+    if: github.ref == 'refs/heads/master'
+    strategy:
+      matrix:
+        os: [ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    outputs:
+      artifact: ${{ steps.stage.outputs.artifact-id }}
+      checksum: ${{ steps.verified.outputs.checksum }}
+      core: ${{ steps.verified.outputs.core }}
+      date: ${{ steps.verified.outputs.date }}
+      attempt: ${{ steps.verified.outputs.attempt }}
+    steps:
+      - name: Free Disk Space
+        run: |
+          sudo rm -rf /usr/local/lib/android || true
+          sudo rm -rf /usr/share/dotnet || true
+          sudo rm -rf /opt/ghc || true
+          sudo rm -rf /usr/local/.ghcup || true
+          sudo rm -rf /usr/share/swift || true
+          sudo rm -rf "${AGENT_TOOLSDIRECTORY:-/opt/hostedtoolcache}" || true
+          docker system prune -af || true
+          sudo -E apt-get autoremove --purge -y || true
+          sudo -E apt-get clean || true
+          df -hT
+
+      - name: Checkout
+        uses: actions/checkout@v7.0.0
+        with:
+          persist-credentials: false
+
+      - name: Build System Setup
+        run: |
+          sudo bash wrt_core/disable_ci_microsoft_apt.sh
+          sudo bash wrt_core/setup_ci_environment.sh
+
+      - name: Set Build Date and Timezone
+        env:
+          RAW_ADD_CONFIG_FRAGMENTS: ${{ inputs.add_fragments }}
+          RAW_REMOVE_CONFIG_FRAGMENTS: ${{ inputs.remove_fragments }}
+        run: |
+          sudo -E timedatectl set-timezone "Asia/Shanghai"
+          export BUILD_DATE=$(TZ=UTC-8 date +"%y.%m.%d_%H.%M.%S")
+          echo "BUILD_DATE=$BUILD_DATE" >> $GITHUB_ENV
+          sanitize_cache_key_part() { printf '%s' "$1" | tr -c 'A-Za-z0-9_.-' '_'; }
+          echo "ADD_CONFIG_FRAGMENTS_KEY=$(sanitize_cache_key_part "$RAW_ADD_CONFIG_FRAGMENTS")" >> $GITHUB_ENV
+          echo "REMOVE_CONFIG_FRAGMENTS_KEY=$(sanitize_cache_key_part "$RAW_REMOVE_CONFIG_FRAGMENTS")" >> $GITHUB_ENV
+
+      - name: Pre Clone
+        run: ./wrt_core/pre_clone_action.sh "$BUILD_DEVICE"
+
+      - name: Cache Dependencies
+        uses: actions/cache@v6.1.0
+        with:
+          path: |
+            ./action_build/.ccache
+            ./action_build/staging_dir
+          key: ${{ matrix.os }}-${{ inputs.model }}-${{ env.REPO_HASH }}-${{ env.ADD_CONFIG_FRAGMENTS_KEY }}-${{ env.REMOVE_CONFIG_FRAGMENTS_KEY }}-${{ env.BUILD_DATE }}
+          restore-keys: |
+            ${{ matrix.os }}-${{ inputs.model }}-${{ env.REPO_HASH }}-${{ env.ADD_CONFIG_FRAGMENTS_KEY }}-${{ env.REMOVE_CONFIG_FRAGMENTS_KEY }}-
+            ${{ matrix.os }}-${{ inputs.model }}-${{ env.REPO_HASH }}-
+
+      - name: Refresh the cache
+        run: |
+          if [ -d "./action_build/staging_dir" ]; then
+            find "./action_build/staging_dir" -type d -name "stamp" -not -path "*target*" | while read -r dir; do
+                find "$dir" -type f -exec touch {} +
+            done
+          fi
+
+      - name: Machine Information (Pre-build)
+        run: |
+          echo "=============== Pre-build Snapshot ==============="
+          echo "Time: $(date '+%F %T %Z')"
+          echo "Runner: ${RUNNER_NAME} (${RUNNER_OS}/${RUNNER_ARCH})"
+          echo "Kernel: $(uname -r)"
+          echo "Uptime: $(uptime -p)"
+          echo "=================================================="
+          echo "[CPU]"
+          lscpu | grep -E "Model name|Architecture|CPU\\(s\\)|Thread\\(s\\) per core|Core\\(s\\) per socket|CPU max MHz"
+          echo "=================================================="
+          echo "[Memory]"
+          free -h
+          echo "=================================================="
+          echo "[Disk]"
+          df -hT
+          echo "--------------------------------------------------"
+          df -hi
+          echo "=================================================="
+          echo "[Workspace]"
+          echo "GITHUB_WORKSPACE=${GITHUB_WORKSPACE}"
+          du -sh "${GITHUB_WORKSPACE}" 2>/dev/null || true
+          du -sh ./action_build/.ccache 2>/dev/null || true
+          du -sh ./action_build/staging_dir 2>/dev/null || true
+          du -sh ./firmware 2>/dev/null || true
+          echo "=================================================="
+
+      - name: Build Firmware
+        env:
+          ADD_CONFIG_FRAGMENTS: ${{ inputs.add_fragments }}
+          REMOVE_CONFIG_FRAGMENTS: ${{ inputs.remove_fragments }}
+        run: ./build.sh "$BUILD_DEVICE"
+
+      - name: Select Packit Rootfs
+        if: ${{ inputs.model == 'n1_immwrt' }}
+        run: bash ./wrt_core/ci/select_packit_rootfs.sh
+
+      - name: Package OpenWrt Firmware
+        if: ${{ inputs.model == 'n1_immwrt' }}
+        uses: unifreq/openwrt_packit@8007d3efd49bb42aa20c5755a50af21dc7a438e1
+        env:
+          OPENWRT_ARMVIRT: ${{ env.OPENWRT_ARMVIRT }}
+          PACKAGE_SOC: s905d
+          KERNEL_VERSION_NAME: 6.6.y
+          WHOAMI: ZqinKing
+
+      - name: Package Kmods
+        if: ${{ inputs.model != 'n1_immwrt' }}
+        run: python3 wrt_core/ci/firmware_release.py kmods
+
+      - name: Verify Firmware
+        id: verified
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C action_build rev-parse HEAD)" = "${PRECLONE_COMMIT_HASH:?}"
+          python3 wrt_core/ci/firmware_outputs.py verify "$BUILD_DEVICE"
+          folder=firmware
+          if [[ "$BUILD_DEVICE" == n1_immwrt ]]; then folder=firmware-n1; fi
+          checksum=$(sha256sum "$folder/sha256sums.txt")
+          echo "checksum=${checksum%% *}" >> "$GITHUB_OUTPUT"
+          echo "core=${PRECLONE_COMMIT_HASH:?}" >> "$GITHUB_OUTPUT"
+          echo "date=${BUILD_DATE:?}" >> "$GITHUB_OUTPUT"
+          echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+
+      - name: Stage Release Files
+        id: stage
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: release-${{ inputs.model }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ steps.verified.outputs.directory }}/*.*
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: Upload Build Logs
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: build-logs-${{ inputs.model }}-${{ github.run_id }}-${{ github.run_attempt }}
+          compression-level: 1
+          path: ./action_build/logs/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Machine Information (Post-build)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          echo "=============== Post-build Snapshot ==============="
+          echo "Time: $(date '+%F %T %Z')"
+          echo "Runner: ${RUNNER_NAME} (${RUNNER_OS}/${RUNNER_ARCH})"
+          echo "Kernel: $(uname -r)"
+          echo "Uptime: $(uptime -p)"
+          echo "===================================================="
+          echo "[CPU]"
+          lscpu | grep -E "Model name|Architecture|CPU\\(s\\)|Thread\\(s\\) per core|Core\\(s\\) per socket|CPU max MHz"
+          echo "===================================================="
+          echo "[Memory]"
+          free -h
+          echo "===================================================="
+          echo "[Disk]"
+          df -hT
+          echo "----------------------------------------------------"
+          df -hi
+          echo "===================================================="
+          echo "[Build Outputs]"
+          du -sh ./action_build/.ccache 2>/dev/null || true
+          du -sh ./action_build/staging_dir 2>/dev/null || true
+          du -sh ./firmware 2>/dev/null || true
+          echo "Firmware file count: $(ls -1 ./firmware 2>/dev/null | wc -l)"
+          echo "===================================================="
+
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/master' && needs.build.result == 'success'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7.0.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Require this build's artifact ID
+        env:
+          ARTIFACT: ${{ needs.build.outputs.artifact }}
+        run: '[[ "$ARTIFACT" =~ ^[1-9][0-9]*$ ]]'
+      - name: Retrieve Verified Files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact }}
+          merge-multiple: true
+          path: staged
+          digest-mismatch: error
+      - name: Publish New Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHECKSUM_SHA: ${{ needs.build.outputs.checksum }}
+          CORE_SHA: ${{ needs.build.outputs.core }}
+          BUILD_ATTEMPT: ${{ needs.build.outputs.attempt }}
+          BUILD_DATE: ${{ needs.build.outputs.date }}
+        run: python3 wrt_core/ci/firmware_release.py publish

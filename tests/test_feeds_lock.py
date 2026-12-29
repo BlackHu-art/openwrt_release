@@ -351,6 +351,58 @@ stage_repo_checkout
         self.assertFalse((self.tree / 'cleaned').exists())
         self.assertFalse((self.tree / 'cloned').exists())
 
+    def test_build_hooks_leave_native_package_feeds_and_signature_checks_alone(self):
+        # The previous project override ran after the native distfeeds file was
+        # built. Looking at opkg.conf in the image alone missed the first-boot edit.
+        core = ROOT / 'wrt_core'
+        scripts = [ROOT / 'build.sh', core / 'update.sh', *core.glob('modules/*.sh'),
+                   *core.glob('patches/99[0-9]_*')]
+        for path in scripts:
+            with self.subTest(script=path.name):
+                text = path.read_text(encoding='utf-8')
+                self.assertNotIn('99-distfeeds.conf', text)
+                self.assertNotIn('/etc/opkg/distfeeds.conf', text)
+                self.assertNotIn('check_signature', text)
+        for path in (core / 'deconfig').rglob('*.config'):
+            with self.subTest(config=path.name):
+                self.assertNotRegex(path.read_text(encoding='utf-8'),
+                                    r'(?m)^(?:# )?CONFIG_(?:SIGNED_PACKAGES|SIGNATURE_CHECK)(?:=n| is not set)$')
+
+    def test_reused_tree_drops_legacy_firstboot_override_and_keeps_core_feeds(self):
+        package = self.tree / 'package/emortal/default-settings'
+        (package / 'files').mkdir(parents=True)
+        init = package / 'files/99-default-settings'
+        recipe = package / 'Makefile'
+        override = package / 'files/99-distfeeds.conf'
+        init.write_text('#!/bin/sh\nexit 0\n')
+        recipe.write_text('define Package/default-settings/install\nendef\n')
+        x64 = commit(self.tree, 'x86 snapshot using generated distfeeds')
+        native = 'src/gz vendor https://example.invalid/vendor/aarch64_cortex-a53/base/\n'
+        override.write_text(native)
+        arm = commit(self.tree, 'ARM core shipping its own feed file')
+        self.data['cores'] = [dict(url=self.core_url, commit=sha, feed_set='fixture') for sha in (x64, arm)]
+        self.write_lock()
+        base = self.root / 'wrt_core'
+        base.mkdir()
+        shutil.copy(ADAPTER, base / ADAPTER.name)
+        shutil.copy(self.lock, base / LOCK.name)
+        git(self.tree, 'checkout', '-q', '--detach', x64)
+        for revision, expected in ((x64, None), (arm, native), (x64, None)):
+            with self.subTest(revision=revision):
+                init.write_text('# old first-boot edit of check_signature\n')
+                recipe.write_text('# old install of 99-distfeeds.conf\n')
+                override.write_text('src/gz stale https://example.invalid/24.10-SNAPSHOT/\n')
+                result = subprocess.run(['bash', '-c',
+                    'set -e; source "$UPDATE_SCRIPT"; stage_repo_checkout; check_default_settings'],
+                    capture_output=True, text=True, env={**os.environ,
+                        'UPDATE_SCRIPT': str(ROOT / 'wrt_core/update.sh'), 'BASE_PATH': str(base),
+                        'BUILD_DIR': str(self.tree), 'REPO_URL': self.core_url, 'COMMIT_HASH': revision,
+                        'NETWORK_RETRY_MAX': '1'})
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(git(self.tree, 'rev-parse', 'HEAD'), revision)
+                self.assertEqual(git(self.tree, 'status', '--porcelain'), '')
+                self.assertEqual(override.read_text() if override.exists() else None, expected)
+
     def test_reused_tree_switch_cleans_known_core_before_changing_tracked_files(self):
         scripts = self.tree / 'scripts'
         scripts.mkdir()

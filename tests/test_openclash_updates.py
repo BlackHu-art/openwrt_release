@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run stable OpenClash download, Lua rename and Ruby merge entry points offline."""
+"""Run stable OpenClash dashboard, download, Lua rename and Ruby merge entry points offline."""
 import hashlib
 import importlib.util
 import json
@@ -137,6 +137,102 @@ SAVE_ETAG_TO_CACHE 'https://example.invalid/sub' old-tag "$CONFIG_PATH"
                    REAL_CORE=os.environ.get("MIHOMO_NEW_TEST_BIN", ""))
         (self.directory / "run.sh").write_text(prefix + "\n" + body, encoding="utf-8", newline="\n")
         return self.command([BASH, "--noprofile", "--norc", "run.sh"], env=env)
+
+
+class WebsiteCheckTests(UpdatePackage):
+    def check_sites(self, domains, *, stuck=False, fail_forks=0, codes=()):
+        # Execute only the prepared LuCI handler. The fake parent side of
+        # nixio never forks a process, opens a socket or sleeps.
+        controller = (self.package / SOURCES["controller-openclash.lua"]).read_text(encoding="utf-8")
+        start = controller.index("function action_website_check()")
+        end = controller.index("function action_version_history()", start)
+        runtime = LuaRuntime()
+        state = runtime.globals()
+        state.domains, state.stuck, state.fail_forks = domains, stuck, fail_forks
+        state.codes = runtime.table_from(codes)
+        runtime.execute(r"""
+            rows, urls, live = {}, {}, {}
+            peak, running, handles, tick, forks, killed = 0, 0, 0, 0, 0, 0
+            HTTP = { formvalue = function(key) if key == 'domains' then return domains end end,
+                     prepare_content = function(kind) content_type = kind end,
+                     write_json = function(row) rows[#rows + 1] = row end }
+            json = { stringify = function(row) return row end }
+            function write_padded(row) rows[#rows + 1] = row end
+            function latency_test(domain, callback) callback({ original = domain }) end
+            UTIL = { shellquote = function(url) urls[#urls + 1] = url; return url end }
+            nixio = { const = { SIGTERM = 15, SIGKILL = 9 } }
+            local reader
+            local function close(fd)
+                if fd.closed then handles = -1000; return end
+                handles = handles - 1
+                fd.closed = true
+            end
+            function nixio.pipe()
+                handles = handles + 2
+                reader = { close = close }
+                return reader, { close = close }
+            end
+            function nixio.fork()
+                forks = forks + 1
+                if forks <= fail_forks then return nil end
+                running = running + 1
+                peak = math.max(peak, running)
+                live[forks] = tick
+                reader.code = codes[forks] or 200
+                return forks
+            end
+            function try_read(fd)
+                if fd.read then return end
+                fd.read = true
+                return fd.code .. ',0.08,0.04,0.05'
+            end
+            function nixio.waitpid(pid, mode)
+                if live[pid] and (mode == 0 or (not stuck and tick > live[pid])) then
+                    live[pid] = nil
+                    running = running - 1
+                    return pid
+                end
+            end
+            function nixio.kill(pid, signal)
+                if signal == nixio.const.SIGKILL then killed = killed + 1 end
+                return live[pid] ~= nil
+            end
+            function nixio.nanosleep() tick = tick + 1 end
+        """)
+        runtime.execute(controller[start:end])
+        state.action_website_check()
+        self.assertLessEqual(state.peak, 2)
+        self.assertEqual((state.running, state.handles), (0, 0))
+        return state, [dict(state.rows[i]) for i in range(1, len(state.rows) + 1)]
+
+    def test_single_site_and_empty_requests_keep_the_original_response_paths(self):
+        state, rows = self.check_sites('a.invalid')
+        self.assertEqual((state.forks, state.content_type), (0, 'text/plain; charset=utf-8'))
+        self.assertEqual(rows, [{'original': 'a.invalid'}])
+        state, rows = self.check_sites('')
+        self.assertEqual((state.forks, state.content_type), (0, 'application/json'))
+        self.assertEqual(rows, [{'success': False, 'response_time': 0, 'error': 'Missing domain parameter'}])
+
+    def test_queue_starts_each_domain_once_and_falls_back_only_on_http_failure(self):
+        state, rows = self.check_sites('a.invalid, b.invalid, a.invalid,c.invalid,d.invalid',
+                                       codes=(503, 404, 200, 0, 200))
+        self.assertEqual((state.peak, state.forks), (2, 5))
+        self.assertEqual([state.urls[i] for i in range(1, 6)], [
+            'https://a.invalid/favicon.ico', 'https://b.invalid/favicon.ico',
+            'https://a.invalid', 'https://c.invalid/favicon.ico', 'https://d.invalid/favicon.ico'])
+        self.assertCountEqual([r['domain'] for r in rows], ['a.invalid', 'b.invalid', 'c.invalid', 'd.invalid'])
+        self.assertEqual([r['domain'] for r in rows if not r['success']], ['c.invalid'])
+        self.assertTrue(all(r['response_time'] == 50 for r in rows))
+
+    def test_timeout_reaps_children_and_reports_pending_sites_without_starting_them(self):
+        state, rows = self.check_sites('a.invalid,b.invalid,c.invalid', stuck=True)
+        self.assertEqual((state.forks, state.killed), (2, 2))
+        self.assertCountEqual([r['domain'] for r in rows], ['a.invalid', 'b.invalid', 'c.invalid'])
+        self.assertTrue(all(not r['success'] and r['error'] == 'timeout' for r in rows))
+
+    def test_fork_failure_releases_pipes_and_does_not_skip_next_site(self):
+        _, rows = self.check_sites('a.invalid,b.invalid', fail_forks=2)
+        self.assertEqual([(r['domain'], r['success']) for r in rows], [('a.invalid', False), ('b.invalid', True)])
 
 
 class SubscriptionTests(UpdatePackage):

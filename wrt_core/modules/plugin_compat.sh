@@ -46,12 +46,18 @@ apply_plugin_compat_patches() {
 
 fix_sing_box_compat() {
     local package_dir=$1 recipe="$1/Makefile" digest
+    local expected=a7736084e6533556da83a2733712eea38e3d17af28b6e6112d7cd2806639b5b6
     [[ -f "$recipe" && ! -L "$recipe" ]] || return 1
     digest=$(sha256sum < "$recipe") || return 1
     case "${digest%% *}" in
-        6d98eb373964297a4f6a714453ce5a19cbd25271c34eb397104f2f2d2af628b8) return 0 ;;
+        "$expected") return 0 ;;
         f5248372261d08c98e0cfe64abde0eb4d73b631f9cceb948316fabe8bbe24246)
-            plugin_apply_patch "$package_dir" "$BASE_PATH/patches/sing-box-1.14.10.patch" ;;
+            plugin_apply_patch "$package_dir" "$BASE_PATH/patches/sing-box-1.14.12.patch" || return 1
+            digest=$(sha256sum < "$recipe") || return 1
+            [[ ${digest%% *} == "$expected" ]] || {
+                echo "错误：sing-box 补丁结果与已核对的配方不符。" >&2
+                return 1
+            } ;;
         *) echo "错误：sing-box 配方有未知改动，请核对来源。" >&2; return 1 ;;
     esac
 }

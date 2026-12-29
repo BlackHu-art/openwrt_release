@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "reviewed_at": "2026-12-27",
+  "reviewed_at": "2026-12-29",
   "review_note": "Immutable core and feed inputs; no rolling fallback. See docs/feed-source-lock.md for compatibility evidence and update procedure.",
   "cores": [
     {
@@ -173,9 +173,9 @@
       },
       "video": {
         "url": "https://github.com/openwrt/video.git",
-        "commit": "094bf58da6682f895255a35a84349a79dab4bf95",
+        "commit": "7a151c415af6b67f6715af2fdd2ef00179eaf1fb",
         "branch": "openwrt-25.12",
-        "provenance": "https://github.com/openwrt/video/commit/094bf58da6682f895255a35a84349a79dab4bf95"
+        "provenance": "https://github.com/openwrt/video/commit/7a151c415af6b67f6715af2fdd2ef00179eaf1fb"
       },
       "nss_packages": {
         "url": "https://github.com/laipeng668/nss-packages.git",

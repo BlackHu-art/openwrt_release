@@ -1,6 +1,6 @@
 # OpenWrt 固件 · ImmortalWrt 与 LiBwrt
 
-[下载已发布固件](https://github.com/BlackHu-art/openwrt_release/releases) · [查看构建](https://github.com/BlackHu-art/openwrt_release/actions/workflows/build_wrt.yml) · [维护文档](docs/README.md) · [本轮更新](docs/maintenance/upstream-repairs-2026-12-27.md)
+[下载已发布固件](https://github.com/BlackHu-art/openwrt_release/releases) · [查看构建](https://github.com/BlackHu-art/openwrt_release/actions/workflows/build_wrt.yml) · [维护文档](docs/README.md) · [本轮更新](docs/maintenance/upstream-repairs-2026-12-29.md)
 
 本仓库提供 18 份[编译配置](wrt_core/compilecfg)，覆盖京东云、红米、Linksys、斐讯 N1 和 x86-64 等平台。同一配置可能包含多个硬件型号。下载时请核对机身型号、硬件版本和镜像文件名。
 
@@ -8,7 +8,18 @@
 | --- | --- | --- |
 | 只检查源码和配置 | Build WRT 选择 `config_only` | 配置文件和日志 |
 | 编译单个或全部配置 | Build WRT 选择机型或 `all`，模式选 `firmware` | 运行页面底部的 Artifacts，含固件和校验清单，不发布 Release |
-| 公开发布 | Release WRT 或 Release Wrt - All Models | Releases 页面，可能按保留策略清理旧版本 |
+| 公开发布 | Release WRT 或 Release Wrt - All Models | 每份配置创建独立标签和新 Release，保留所有历史版本和附件 |
+
+## 下载对应机型的最新正式版
+
+在 [Releases](https://github.com/BlackHu-art/openwrt_release/releases) 核对机型、系统和硬件版本。仓库的 Latest 只表示某一份发布。已克隆仓库时可按[配置名](wrt_core/compilecfg)查询最新正式版链接，命令不会下载文件。
+
+```sh
+python3 wrt_core/ci/latest_release.py jdcloud_ipq60xx_immwrt
+python3 wrt_core/ci/latest_release.py jdcloud_ipq60xx_libwrt
+```
+
+每次发布都会创建新标签，包含配置名、内核版本、构建日期、唯一运行编号、尝试号和提交短码。旧链接仍指向原版。下载后请使用同一版本的 `sha256sums.txt` 核对文件。N1 使用 Packit 最终镜像，x64 请区分 ext4 与 squashfs。详见[发布规则与校验方法](docs/maintenance/releases.md)。
 
 本地构建从下文开始。维护者可从[快速开始](docs/maintenance/quickstart.md)了解环境和验证方法。
 
@@ -200,13 +211,13 @@ UPX 复用、Naive CGO 链接参数及增量构建修复后为 `26.10.21-r5`，G
 [本轮上游修复记录](docs/fw876-upstream-backports.md)。
 运行时共享 Xray 通过 SSR「组件更新」管理；SSR 主程序的在线自升级禁用，
 以保留本项目适配。旧启动/DNS 修复仅留历史测试，当前集成及验证边界见
-[fw876 迁移说明](docs/fw876-core-migration.md)。sing-box 构建副本更新至稳定版 `1.14.10`，其他插件选择不变。
+[fw876 迁移说明](docs/fw876-core-migration.md)。sing-box 构建副本更新至稳定版 `1.14.12`，其他插件选择不变。
 Passwall1 与 Passwall2 的源码、维护快照和构建入口均已移除；`proxy` 片段不再选择这两个插件。
 iStoreX 的七个组件及 `istore_backend.lua` 兼容文件也改从本地受管输入复制。
 
 QuickFile 从外部上游获取，本轮核对的版本为 `2.0.9`。构建时校验源码包，根据固件底座选择 Rust 编译工具，并保留对应硬件的安装规则。详见 [插件兼容性说明](docs/plugin-compatibility.md)。
 
-本轮采用的上游修复、保留项和验证范围见 [2026-12-27 维护记录](docs/maintenance/upstream-repairs-2026-12-27.md)。
+本轮采用的上游修复、保留项和验证范围见 [2026-12-29 维护记录](docs/maintenance/upstream-repairs-2026-12-29.md)。
 
 ## 8. 项目结构说明
 

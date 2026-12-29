@@ -34,7 +34,7 @@ install_managed_custom_feed() {
 sync_sparse_packages_to_feed_dir() {
     local url=$1 branch=$2 target=$3 label=$4 package
     shift 4
-    printf '%s|%s\n' "$url" "$branch" >> "$test_root/sources"
+    printf '%s|%s|%s\n' "$url" "$branch" "$*" >> "$test_root/sources"
     for package in "$@"; do
         case "$package" in
             luci-app-ssr-plus|xray-core|chinadns-ng|dns2socks|dns2tcp|lua-neturl|microsocks|mosdns|shadowsocks-rust|shadowsocksr-libev|simple-obfs|tcping|v2ray-plugin|ipt2socks|upx)
@@ -45,12 +45,13 @@ sync_sparse_packages_to_feed_dir() {
     done
 }
 sync_repo_root_package_to_feed_dir() {
+    printf '%s|%s|%s|%s\n' "$1" "$2" "${6:-}" "$5" >> "$test_root/sources"
     if [[ $5 == luci-app-airoha-npu && ${AIROHA_FETCH_FAIL:-0} == 1 ]]; then
         echo 'simulated Airoha donor outage' >&2
         return 1
     fi
     mkdir -p "$3/$5"
-    printf 'DEPENDS:=+luci-js-deps +luci-base\n' > "$3/$5/Makefile"
+    printf 'DEPENDS:=+luci-base +luci-js-deps +rpcd\n' > "$3/$5/Makefile"
 }
 run_feed_index() {
     [[ "$*" == "custom custom_feed" ]]
@@ -68,9 +69,20 @@ for package in luci-app-ssr-plus luci-app-partexp; do
         exit 1
     }
 done
-for upstream in sirpdboy/luci-app-partexp; do
-    grep -Fq "https://github.com/$upstream.git|" "$test_root/sources"
-done
+# Check the actual sync arguments, including the selected subdirectories.
+# Root packages take their commit separately from the initial clone branch.
+while IFS= read -r expected; do
+    grep -Fxq "https://github.com/$expected" "$test_root/sources" || {
+        echo "FAIL: missing reviewed feed source or package selection: $expected" >&2
+        exit 1
+    }
+done <<'PINS'
+sbwml/luci-app-mosdns.git|a8a6caffe04167dbb17407a63463eb4ce7243873|luci-app-mosdns
+sirpdboy/luci-app-partexp.git|ef79d6b8c7f1e4d476be55dabb4c34d5b7f334c5|luci-app-partexp
+nikkinikki-org/OpenWrt-nikki.git|2f47af550bc2562f103b4966f494e456b0e0b931|nikki luci-app-nikki mihomo-meta
+adminchenyu/eMMC-Health.git|main|f17cbea85ebcb9071b659ac7bafd2c56a9de7b3c|luci-app-emmc-health
+PINS
+grep -Fxq 'DEPENDS:=+luci-base +rpcd' "$BUILD_DIR/custom_feed/luci-app-emmc-health/Makefile"
 if grep -Fq 'https://github.com/fw876/helloworld.git|' "$test_root/sources"; then
     echo 'FAIL: pinned fw876 sources were requested from rolling upstream' >&2
     exit 1

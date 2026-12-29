@@ -1,0 +1,241 @@
+# Adapted from vernesong/OpenClash f393cedafad47249c919e30c2d229cfc8438bf58 (#5458).
+# Keep the 0.48.002 single-site endpoint, response writer and status parsing.
+diff --git a/luasrc/controller/openclash.lua b/luasrc/controller/openclash.lua
+--- a/luasrc/controller/openclash.lua
++++ b/luasrc/controller/openclash.lua
+@@ -3358,42 +3358,42 @@
+ 		return
+ 	end
+ 
+ 	local MAX_CONCURRENT_DOMAINS = 2
+-	local pending_domains = {}
++	local pending, seen = {}, {}
+ 	for _, d in ipairs(domain_list) do
+-		table.insert(pending_domains, d)
+-	end
+-
+-	local function launch_domain(d)
+-		local urls = {
+-			"https://" .. d .. "/favicon.ico",
+-			"https://" .. d
+-		}
+-		local sub_queries = {}
+-		for _, test_url in ipairs(urls) do
+-			local fdi, fdo = nixio.pipe()
+-			if fdi and fdo then
+-				local cmd = string.format(
+-					'curl -sI -m 10 --connect-timeout 3 -w "%%{http_code},%%{time_total},%%{time_connect},%%{time_appconnect}" "%s" -o /dev/null 2>/dev/null',
+-					test_url
+-				)
+-				local pid = nixio.fork()
+-				if pid > 0 then
+-					fdo:close()
+-					sub_queries[#sub_queries + 1] = { pid = pid, fdi = fdi, data = "", done = false }
+-				elseif pid == 0 then
+-					nixio.dup(fdo, nixio.stdout)
+-					fdi:close()
+-					fdo:close()
+-					nixio.exec("/bin/sh", "-c", cmd)
+-				else
+-					if fdi then fdi:close() end
+-					if fdo then fdo:close() end
+-				end
+-			end
+-		end
+-		return sub_queries
++		if not seen[d] then
++			seen[d] = true
++			pending[#pending + 1] = d
++		end
++	end
++
++	local function start_query(d, path)
++		local test_url = "https://" .. d .. path
++		local fdi, fdo = nixio.pipe()
++		if not (fdi and fdo) then
++			if fdi then fdi:close() end
++			if fdo then fdo:close() end
++			return nil
++		end
++		local cmd = string.format(
++			'exec curl -sI -m 10 --connect-timeout 3 -w "%%{http_code},%%{time_total},%%{time_connect},%%{time_appconnect}" %s -o /dev/null 2>/dev/null',
++			UTIL.shellquote(test_url)
++		)
++		local pid = nixio.fork()
++		if pid and pid > 0 then
++			fdo:close()
++			return { domain = d, path = path, pid = pid, fdi = fdi, data = "", done = false }
++		elseif pid == 0 then
++			nixio.dup(fdo, nixio.stdout)
++			fdi:close()
++			fdo:close()
++			nixio.exec("/bin/sh", "-c", cmd)
++			os.exit(127)
++		end
++		if fdi then fdi:close() end
++		if fdo then fdo:close() end
++		return nil
+ 	end
+ 
+ 	local function kill_domain_queries(sub_queries)
+ 		for _, sq in ipairs(sub_queries) do
+@@ -3440,9 +3440,9 @@
+ 			end
+ 			if (code >= 200 and code < 400) or code == 403 or code == 404 then
+ 				return rt, nil
+ 			else
+-				return rt, "HTTP " .. code
++				return rt, "HTTP " .. code, code
+ 			end
+ 		end
+ 		return nil, "Invalid response"
+ 	end
+@@ -3462,8 +3462,9 @@
+ 			return parse_latency(sq.data)
+ 		else
+ 			local ok_k, alive = pcall(nixio.kill, sq.pid, 0)
+ 			if not (ok_k and alive) then
++				pcall(nixio.waitpid, sq.pid, 0)
+ 				while true do
+ 					local ok_b, b = pcall(try_read, sq.fdi, 4096)
+ 					if not ok_b or not b then break end
+ 					sq.data = sq.data .. b
+@@ -3475,91 +3476,56 @@
+ 		end
+ 		return nil, nil  -- still running
+ 	end
+ 
+-	local active_domains = {}  -- { [domain] = { sub_queries, domain_done } }
+-	local domains_completed = {}
++	-- Count contiguous query slots, not keys in a table indexed by domain.
++	local active, next_index = {}, 1
+ 	local delay = 50000000
+-	local max_iter = 150
+-	local iter = 0
+-
+-	while #pending_domains > 0 and #active_domains < MAX_CONCURRENT_DOMAINS do
+-		local d = table.remove(pending_domains, 1)
+-		local sqs = launch_domain(d)
+-		if #sqs > 0 then
+-			active_domains[d] = { sub_queries = sqs, domain_done = false }
+-		else
+-			domains_completed[d] = true
+-			write_padded(json.stringify({ domain = d, success = false, response_time = 0, error = "Failed to launch" }))
+-		end
+-	end
+-
+-	while iter < max_iter do
+-		iter = iter + 1
+-
+-		for d, ad in pairs(active_domains) do
+-			if not ad.domain_done then
+-				local first_success_result = nil
+-				local last_failure_result = nil
+-				local all_done = true
+-
+-				for _, sq in ipairs(ad.sub_queries) do
+-					if not sq.done then
+-						local rt, err = check_sub_query(sq)
+-						if rt and not err then
+-							first_success_result = { success = true, response_time = rt, error = "" }
+-						elseif rt or err then
+-							last_failure_result = { success = false, response_time = rt or 0, error = err or "No response" }
+-						else
+-							all_done = false
+-						end
+-					end
+-				end
+-
+-				if first_success_result or all_done then
+-					ad.domain_done = true
+-					domains_completed[d] = true
+-					kill_domain_queries(ad.sub_queries)
+-
+-					local result = first_success_result or last_failure_result or { success = false, response_time = 0, error = "No response" }
+-					result.domain = d
+-					write_padded(json.stringify(result))
+-
+-					while #pending_domains > 0 do
+-						local next_d = table.remove(pending_domains, 1)
+-						local sqs = launch_domain(next_d)
+-						if #sqs > 0 then
+-							active_domains[next_d] = { sub_queries = sqs, domain_done = false }
+-							break
+-						else
+-							domains_completed[next_d] = true
+-							write_padded(json.stringify({ domain = next_d, success = false, response_time = 0, error = "Failed to launch" }))
+-						end
+-					end
+-				end
+-			end
+-		end
+-
+-		local all_done = true
+-		for _, d in ipairs(domain_list) do
+-			if not domains_completed[d] then all_done = false; break end
+-		end
+-		if all_done then break end
+-
+-		nixio.nanosleep(0, delay)
+-		delay = math.min(delay * 2, 200000000)
+-	end
+-
+-	for d, ad in pairs(active_domains) do
+-		if not domains_completed[d] then
+-			kill_domain_queries(ad.sub_queries)
+-			domains_completed[d] = true
+-			write_padded(json.stringify({ domain = d, success = false, response_time = 0, error = "timeout" }))
+-		end
+-	end
+-
+-	for _, d in ipairs(pending_domains) do
+-		write_padded(json.stringify({ domain = d, success = false, response_time = 0, error = "timeout" }))
++	local waves = math.ceil(#pending / MAX_CONCURRENT_DOMAINS)
++	local max_iter = math.min(250, waves * 120)
++
++	for iter = 1, max_iter do
++		local can_launch = iter < max_iter
++		while can_launch and #active < MAX_CONCURRENT_DOMAINS and next_index <= #pending do
++			local d = pending[next_index]
++			next_index = next_index + 1
++			local query = start_query(d, "/favicon.ico") or start_query(d, "")
++			if query then
++				active[#active + 1] = query
++			else
++				write_padded(json.stringify({ domain = d, success = false, response_time = 0, error = "Failed to launch" }))
++			end
++		end
++
++		local remaining = {}
++		for _, query in ipairs(active) do
++			local rt, err, code = check_sub_query(query)
++			if not query.done then
++				remaining[#remaining + 1] = query
++			else
++				-- Try the original root URL only after an HTTP status failure.
++				local fallback = can_launch and code and code > 0 and query.path ~= "" and start_query(query.domain, "")
++				if fallback then
++					remaining[#remaining + 1] = fallback
++				else
++					write_padded(json.stringify({ domain = query.domain, success = err == nil, response_time = rt or 0, error = err or "" }))
++				end
++			end
++		end
++		active = remaining
++		if #active == 0 and next_index > #pending then return end
++		if can_launch then
++			nixio.nanosleep(0, delay)
++			delay = math.min(delay * 2, 200000000)
++		end
++	end
++
++	kill_domain_queries(active)
++	for _, query in ipairs(active) do
++		write_padded(json.stringify({ domain = query.domain, success = false, response_time = 0, error = "timeout" }))
++	end
++	for i = next_index, #pending do
++		write_padded(json.stringify({ domain = pending[i], success = false, response_time = 0, error = "timeout" }))
+ 	end
+ end
+ 
+ function action_version_history()

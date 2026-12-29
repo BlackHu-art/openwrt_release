@@ -44,13 +44,31 @@ cargo-vendor 协议；24.10、25.12 锁定的 packages 也没有这些新接口�
 维护分支 packages 分别固定为 25.12 的 `d9d90fbce5d96da98e82d631cdc9601fca70882b`
 和 24.10 的 `c9704be2555700c0a887c1be6e6af8266eb7cd26`。
 
-master video 使用 [`55ed35b1`](https://github.com/openwrt/video/commit/55ed35b106afe87ce287fc5362509460d395a80f) 配套新版 Rust 构建规则。
-legacy-master video 保留
-[`6a3b5fd6e963f41caa73ef4f691e156d467e2894`](https://github.com/openwrt/video/commit/6a3b5fd6e963f41caa73ef4f691e156d467e2894)，
-保留上游 Qt5 的 libatomic / libdrm 依赖及插件安装检查修复；Qt 源码版本和下载哈希没有变化。
-25.12 video 固定为 `094bf58da6682f895255a35a84349a79dab4bf95`。
-两个版本的 Qt5 配方相同。新版 packages 的 GnuPG2、squeezelite 已由上游修复，
+## video 软件源的兼容范围
+
+master video 使用 [`55ed35b1`](https://github.com/openwrt/video/commit/55ed35b106afe87ce287fc5362509460d395a80f)，Mesa 读取固件核心的 Rust 规则。
+legacy-master video 保留 [`6a3b5fd6`](https://github.com/openwrt/video/commit/6a3b5fd6e963f41caa73ef4f691e156d467e2894)，Mesa 仍读取 packages 中的旧 Rust 规则。
+这两组的 Qt5 配方相同，均保留 libatomic / libdrm 依赖及插件安装检查修复。
+
+2026-12-29 核对后，四份 LiBwrt 配置的 25.12 video 固定为
+[`7a151c415af6b67f6715af2fdd2ef00179eaf1fb`](https://github.com/openwrt/video/commit/7a151c415af6b67f6715af2fdd2ef00179eaf1fb)。
+[与上次锁定版本相比](https://github.com/openwrt/video/compare/094bf58da6682f895255a35a84349a79dab4bf95...7a151c415af6b67f6715af2fdd2ef00179eaf1fb)，
+仅 [glslang 15.4.0-r2](https://github.com/openwrt/video/commit/b17c8069d907b165c8730ca6b1e1f6b6512a7036) 和 assimp 6.0.5-r1 两个配方有变化。
+两者关闭链接时优化（LTO），规避 OpenWrt fortify 头文件相关的链接和 GCC 14 编译错误。
+25.12 沿用其维护分支的 Qt5 配方，未引入主线 Mesa 驱动变更。24.10 仍无 video 软件源。
+
+新版 packages 的 GnuPG2、squeezelite 已由上游修复，
 [配置适配器](kconfig-compat.md)核对文件后直接保留，旧版按原规则修复。
+
+## 额外引入的软件包
+
+常规软件源以外的输入也要记录完整提交。变更时先对照下列脚本中的仓库、提交和目录，再核对保留的补丁。
+
+- [自定义软件源](../wrt_core/modules/custom_feed.sh)固定 small-package、MosDNS 管理页面、分区扩容、Nikki 组件和 eMMC-Health。仅导入已有清单里的目录。
+- [包更新脚本](../wrt_core/modules/package_source_updates.sh)固定京东云 LED、TimeControl、QuickFile、mwan3 及其界面、DiskMan、Docker 管理界面和配套库。只有底座缺少 default-settings 时才从指定 ImmortalWrt 提交补齐。
+- [Go 工具链](../wrt_core/update.sh)固定 27.x 分支上核对过的 1.27.5 配方，保留最低版本检查。[Lucky](../wrt_core/modules/feed_source_fixes.sh)保留原有选择和默认关闭的设置。
+
+[下载函数](../wrt_core/modules/network.sh)按完整提交获取指定源码，再核对本地检出结果。如果提交不可用就停止，不接受分支自动更新。N1 的 Packit 仍使用上游 6.6.y 内核系列，发布时核对最终镜像的实际版本。
 
 ## 构建行为与缓存
 
@@ -83,6 +101,8 @@ TOPDIR 绑定当前 BUILD_DIR，避免继承另一个 SDK 的工作目录。
 
 ```sh
 python3 tests/test_feeds_lock.py
+python3 tests/test_upstream_build_fixes.py
+bash tests/test_custom_feed_plugins.sh
 bash tests/test_repo_checkout.sh
 ./build.sh jdcloud_ipq60xx_immwrt config_preview
 ```

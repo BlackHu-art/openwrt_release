@@ -1,16 +1,13 @@
 #!/usr/bin/env python3
-import os
+import sys
 from pathlib import Path
-import subprocess
-import tempfile
 
 import yaml
-from shell_test_helpers import bash_executable, bash_path
 
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = [
-    ROOT / ".github/workflows/release_wrt.yml",
+    ROOT / ".github/workflows/release_device.yml",
     ROOT / ".github/workflows/build_wrt.yml",
 ]
 
@@ -32,10 +29,20 @@ for workflow in WORKFLOWS:
     restores = cache["with"]["restore-keys"].splitlines()
     assert "${{ env.REPO_HASH }}" in key
     assert all("${{ env.REPO_HASH }}" in item for item in restores)
-    model_key = "${{ inputs.model }}" if workflow.name == "release_wrt.yml" else "${{ matrix.model }}"
-    if workflow.name == "release_wrt.yml":
-        deletion = step_named(steps, "Delete Old Cache")["run"]
-        assert "${{ env.REPO_HASH }}" in deletion
+    model_key = "${{ inputs.model }}" if workflow.name == "release_device.yml" else "${{ matrix.model }}"
+    if workflow.name == "release_device.yml":
+        assert all("gh cache delete" not in step.get("run", "") for step in steps)
+        verify = step_named(steps, "Verify Firmware")
+        upload = step_named(steps, "Stage Release Files")
+        assert steps.index(upload) == steps.index(verify) + 1
+        assert upload["with"]["if-no-files-found"] == "error"
+        assert "steps.verified.outputs.directory" in upload["with"]["path"]
+        assert "firmware_outputs.py verify" in verify["run"]
+        assert "git -C action_build rev-parse HEAD" in verify["run"]
+        assert "PRECLONE_COMMIT_HASH" in verify["run"]
+        kmods = step_named(steps, "Package Kmods")
+        assert "inputs.model != 'n1_immwrt'" in kmods["if"]
+        assert steps.index(kmods) < steps.index(verify)
     else:
         assert all("gh cache delete" not in step.get("run", "") for step in steps), (
             "Build WRT must be able to upload firmware with a read-only workflow token"
@@ -62,54 +69,50 @@ for workflow in WORKFLOWS:
         assert dimension in key, f"{workflow.name} cache key lost {dimension}"
 
 release_steps = workflow_steps(WORKFLOWS[0])
-release_events = yaml.safe_load(WORKFLOWS[0].read_text(encoding="utf-8"))[True]
-for event in ("workflow_dispatch", "workflow_call"):
-    assert release_events[event]["inputs"].get("skip_cleanup") == {
-        "description": "Preserve existing releases, workflow runs and caches",
-        "type": "boolean",
-        "required": False,
-        "default": False,
-    }, f"{event} must expose the optional release cleanup switch"
-for name in ("Delete Old Cache", "Cleanup Old Releases", "Cleanup Old Workflow Runs"):
-    assert step_named(release_steps, name).get("if") == "${{ !inputs.skip_cleanup }}"
-release_inputs = step_named(release_steps, "Release Firmware")["with"]
-assert release_inputs.get("target_commitish") == "${{ github.sha }}"
-assert release_inputs["tag_name"] == "${{ inputs.model }}_${{ env.BUILD_DATE }}"
-assert release_inputs.get("name") == "${{ env.RELEASE_TITLE }}", "Release must have a human-readable title"
+ci = ROOT / ".github/workflows"
+sys.path.insert(0, str(ROOT / "wrt_core/ci"))
+from firmware_outputs import select_models
 
-metadata = step_named(release_steps, "Prepare Release Body")
-assert metadata["env"]["MODEL"] == "${{ inputs.model }}"
-models = release_events["workflow_dispatch"]["inputs"]["model"]["options"]
-with tempfile.TemporaryDirectory() as work:
-    directory = Path(work)
-    firmware = directory / "firmware"
-    firmware.mkdir()
-    (firmware / "target.manifest").write_text("kernel - 6.18.41~abc-r1\nluci-app-adguardhome - 1.0-r9\n")
-    (directory / "openwrt_s905d_n1_R26.11.18_k6.6.120-flippy-94+.img.gz").touch()
-    env_file = directory / "github_env"
-    env = dict(os.environ, GITHUB_ENV=bash_path(env_file), PACKAGED_OUTPUTPATH=bash_path(directory),
-               BUILD_DATE="26.12.13_04.05.06")
-    shell = [bash_executable(), "-eo", "pipefail", "-c"]
-    subprocess.run([*shell, step_named(release_steps, "Get Kernel Version")["run"]],
-                   cwd=directory, env=env, check=True)
-    assert env_file.read_text().strip() == "KVER=6.18.41"
-    env["KVER"] = "6.18.41"
-    titles = {}
-    for model in models:
-        env_file.write_text("")
-        subprocess.run([*shell, metadata["run"]], cwd=directory, env=dict(env, MODEL=model), check=True)
-        values = dict(line.split("=", 1) for line in env_file.read_text(encoding="utf-8").splitlines())
-        title = titles[model] = values["RELEASE_TITLE"]
-        branch = "LiBwrt" if model.endswith("_libwrt") else "ImmortalWrt"
-        kernel = "6.6.120" if model == "n1_immwrt" else "6.18.41"
-        assert title.endswith(f" · {branch} · 内核 {kernel} · 2026-12-13"), title
-        body = (directory / "release_body.txt").read_text(encoding="utf-8")
-        assert kernel in body and "luci-app-adguardhome" in body
-        if model.startswith("jdcloud_ipq60xx_"):
-            assert title.startswith("京东云 AX6600 · ")
-            assert all(name in body for name in ("雅典娜", "亚瑟", "太乙", "AX5"))
-    assert len(set(titles.values())) == len(models)
+def read(name):
+    return yaml.safe_load((ci / name).read_text(encoding="utf-8"))
 
+for workflow in ci.glob("*.yml"):
+    raw = workflow.read_text()
+    for forbidden in ("gh cache delete", "gh release delete", "gh run delete", "cleanup-tag", "KEEP_RUNS",
+                      "KEEP_RELEASE", "skip_cleanup", "actions: write", "action-gh-release", " --clobber", "-X DELETE"):
+        assert forbidden not in raw, (workflow.name, forbidden)
+
+entry = read("release_wrt.yml")
+triggers = entry.get("on", entry.get(True))
+assert set(triggers) == {"workflow_dispatch", "workflow_call"}
+models = triggers["workflow_dispatch"]["inputs"]["model"]["options"]
+assert sorted(models) == select_models("all")
+build = entry["jobs"]["build"]
+assert set(build["needs"]) == {"ssrplus-gate", "devices"}
+assert build["strategy"]["fail-fast"] is False
+assert "needs.devices.outputs.models" in build["strategy"]["matrix"]["model"]
+assert build["uses"] == "./.github/workflows/release_device.yml"
+assert "firmware_outputs.py matrix" in entry["jobs"]["devices"]["steps"][-1]["run"]
+batch = read("release_wrt_all.yml")["jobs"]["release"]
+assert batch["uses"] == "./.github/workflows/release_wrt.yml"
+assert batch["with"]["model"] == "all"
+device = read("release_device.yml")
+assert set(device.get("on", device.get(True))) == {"workflow_call"}
+jobs = device["jobs"]
+assert jobs["build"]["permissions"] == {"contents": "read"}
+assert "artifact-id" in jobs["build"]["outputs"]["artifact"]
+publish = jobs["publish"]
+assert publish["permissions"] == {"contents": "write"} and publish["needs"] == "build"
+assert "refs/heads/master" in publish["if"]
+download = step_named(publish["steps"], "Retrieve Verified Files")
+assert download["with"]["artifact-ids"] == "${{ needs.build.outputs.artifact }}"
+assert download["with"]["digest-mismatch"] == "error"
+publisher = step_named(publish["steps"], "Publish New Release")
+assert publisher["run"] == "python3 wrt_core/ci/firmware_release.py publish"
+for key in ["CHECKSUM_SHA", "CORE_SHA", "BUILD_ATTEMPT", "BUILD_DATE"]:
+    assert "needs.build.outputs." in publisher["env"][key]
+assert "GH_TOKEN" in publisher["env"]
+assert "GITHUB_TOKEN" not in device.get("env", {})
 select_index = next(
     index for index, step in enumerate(release_steps) if step.get("name") == "Select Packit Rootfs"
 )
@@ -127,4 +130,4 @@ assert packit_step["env"]["OPENWRT_ARMVIRT"] == "${{ env.OPENWRT_ARMVIRT }}"
 assert packit_step["env"]["PACKAGE_SOC"] == "s905d"
 assert packit_step["env"]["KERNEL_VERSION_NAME"] == "6.6.y"
 
-print(f"Workflow cache, Packit inputs and {len(titles)} release titles: PASS")
+print(f"Workflow cache, Packit inputs and {len(models)} release configurations: PASS")

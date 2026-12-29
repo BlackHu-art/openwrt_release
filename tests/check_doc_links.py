@@ -13,7 +13,7 @@ from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 ENTRY_POINTS = (
-    "README.md", "docs/README.md", "docs/project-layout.md",
+    "AGENTS.md", "README.md", "docs/README.md", "docs/project-layout.md",
     "docs/windows-testing.md", "docs/fw876-core-migration.md",
     "docs/plugin-compatibility.md",
     "docs/fw876-upstream-backports.md", "wrt_core/managed/README.md",

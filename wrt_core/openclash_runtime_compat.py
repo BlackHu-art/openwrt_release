@@ -28,6 +28,7 @@ PATCHES = (
     "openclash-dns-restore.patch",
     "openclash-dashboard-index.patch",
     "openclash-cron-defaults.patch",
+    "openclash-website-queue.patch",
 )
 
 

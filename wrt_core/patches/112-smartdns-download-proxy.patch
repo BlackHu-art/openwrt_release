@@ -1,0 +1,34 @@
+From 29493df3c62b15b88cee39a4da8716ea59fa2be7 Mon Sep 17 00:00:00 2001
+Subject: [PATCH] smartdns: scope each download proxy to one file
+
+Origin: https://github.com/smartdns/smartdns/commit/29493df3c62b15b88cee39a4da8716ea59fa2be7
+Backported to pinned core 136c0c2690138d6dedd8b520281aafe49112643f.
+
+diff --git a/package/openwrt/files/etc/init.d/smartdns b/package/openwrt/files/etc/init.d/smartdns
+index 586515c..f3b7d32 100644
+--- a/package/openwrt/files/etc/init.d/smartdns
++++ b/package/openwrt/files/etc/init.d/smartdns
+@@ -971,14 +971,16 @@ download_file() {
+ 	[ -z "$filetype" ] && return 0
+ 
+ 	echo "download $filetype file $name from $url"
+-	[ "$use_proxy" = "1" ] && {
+-		proxy="$(uci -q get smartdns.@smartdns[0].proxy_server)"
+-		[ ! -z "$proxy" ] && {
+-			export http_proxy="$proxy"
+-			export https_proxy="$proxy"
++	(
++		[ "$use_proxy" = "1" ] && {
++			proxy="$(uci -q get smartdns.@smartdns[0].proxy_server)"
++			[ ! -z "$proxy" ] && {
++				export http_proxy="$proxy"
++				export https_proxy="$proxy"
++			}
+ 		}
+-	}
+-	wget --timeout 120 -q -O "$SMARTDNS_DOWNLOAD_TMP_DIR/$name" "$url"
++		wget --timeout 120 -q -O "$SMARTDNS_DOWNLOAD_TMP_DIR/$name" "$url"
++	)
+ 	if [ $? -ne 0 ]; then
+ 		echo "download file $name failed"
+ 		return 1

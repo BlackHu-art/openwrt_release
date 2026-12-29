@@ -13,38 +13,12 @@ on:
         default: ""
 
 permissions:
-  actions: write
   contents: write
 
 jobs:
-  # Every matrix entry calls release_wrt.yml, whose build requires ssrplus-gate.
   release:
-    strategy:
-      fail-fast: false
-      max-parallel: 2
-      matrix:
-        model:
-          - aliyun_ap8220_immwrt
-          - aliyun_ap8220_libwrt
-          - cmcc_rax3000m_immwrt
-          - gemtek_w1701k_immwrt
-          - jdcloud_ax6000_immwrt
-          - jdcloud_ipq60xx_immwrt
-          - jdcloud_ipq60xx_libwrt
-          - link_nn6000v2_immwrt
-          - linksys_mx4x00_immwrt
-          - n1_immwrt
-          - qihoo_360v6_immwrt
-          - redmi_ax5_immwrt
-          - redmi_ax6_immwrt
-          - redmi_ax6_libwrt
-          - supergateway_s20m_immwrt
-          - x64_immwrt
-          - zn_m2_immwrt
-          - zn_m2_libwrt
     uses: ./.github/workflows/release_wrt.yml
     with:
-      model: ${{ matrix.model }}
+      model: all
       add_fragments: ${{ inputs.add_fragments }}
       remove_fragments: ${{ inputs.remove_fragments }}
-    secrets: inherit

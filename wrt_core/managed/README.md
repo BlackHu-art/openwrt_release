@@ -84,7 +84,7 @@ Passwall1 与 Passwall2 的源码及构建集成均已移除。
 UPX 只作为编译依赖引入；shadowsocks-rust 依赖标准 `rust/host`。
 Xray recipe 内启用 Naive outbound 时另按原配方下载固定哈希的 Cronet Clang，
 不需要导入单独 NaiveProxy 的 `gn/host` 包。
-Go 使用先校验再替换的 `27.x` 获取流程；sing-box 原始配方为 `1.14.3`，仅在构建副本中应用 [1.14.10 版本和归档校验更新](../patches/sing-box-1.14.10.patch)。
+Go 使用先校验再替换的 `27.x` 获取流程。sing-box 原始配方为 `1.14.3`，仅在构建副本中应用 [1.14.12 版本和归档校验更新](../patches/sing-box-1.14.12.patch)。
 固定 recipe 不表示把 Xray、sing-box 等核心源码归档全部内嵌，下载仍按 recipe 的来源和哈希执行。
 完整来源与 fw876 测试产物身份见
 [`xray-26.10.21.json`](../compat/proxy-cores/xray-26.10.21.json)。官方 Xray 二进制

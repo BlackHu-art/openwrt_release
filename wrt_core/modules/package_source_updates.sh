@@ -14,7 +14,7 @@ update_golang() (
     trap 'if [[ -n "$scratch" ]]; then if [[ -d "$scratch/previous" ]]; then echo "错误：旧 Go 源码保留在 $scratch/previous，需恢复后重试。" >&2; else rm -rf -- "$scratch"; fi; fi' EXIT
     echo "正在更新 golang 软件包..."
     # 先验证完整下载；网络失败或上游配方漂移不得破坏可用旧源码。
-    if ! git_retry clone --depth 1 -b "$GOLANG_BRANCH" "$GOLANG_REPO" "$scratch/source"; then
+    if ! checkout_package_source "$GOLANG_REPO" "$GOLANG_COMMIT" "$scratch/source"; then
         echo "错误：克隆 golang 仓库 $GOLANG_REPO 失败，原源码未改动。" >&2
         return 1
     fi
@@ -53,9 +53,9 @@ check_default_settings() {
         echo "在 $BUILD_DIR/package 中未找到 default-settings 目录，正在从 immortalwrt 仓库克隆..."
         local tmp_dir
         tmp_dir=$(mktemp -d)
-        if git_retry clone --depth 1 --filter=blob:none --sparse https://github.com/immortalwrt/immortalwrt.git "$tmp_dir"; then
+        if checkout_package_source https://github.com/immortalwrt/immortalwrt.git \
+            b84931d5b1951dbbf320bb0f5d0c0e8dfbba4948 "$tmp_dir" package/emortal/default-settings; then
             pushd "$tmp_dir" >/dev/null
-            git_retry sparse-checkout set package/emortal/default-settings
             mkdir -p "$(dirname "$settings_dir")"
             mv package/emortal/default-settings "$settings_dir"
             popd >/dev/null
@@ -77,7 +77,7 @@ add_ax6600_led() {
     echo "正在添加 luci-app-athena-led..."
     rm -rf "$athena_led_dir" 2>/dev/null
 
-    if ! git_retry clone --depth=1 "$repo_url" "$athena_led_dir"; then
+    if ! checkout_package_source "$repo_url" f8eeb3119008ac0e429fc642c125512f9253ec1b "$athena_led_dir"; then
         echo "错误：从 $repo_url 克隆 luci-app-athena-led 仓库失败" >&2
         exit 1
     fi
@@ -97,7 +97,7 @@ add_timecontrol() {
     local repo_url="https://github.com/sirpdboy/luci-app-timecontrol.git"
     rm -rf "$timecontrol_dir" 2>/dev/null
     echo "正在添加 luci-app-timecontrol..."
-    if ! git_retry clone --depth 1 "$repo_url" "$timecontrol_dir"; then
+    if ! checkout_package_source "$repo_url" 52b82003a9392fb2692662bb702d5610ce9ec505 "$timecontrol_dir"; then
         echo "错误：从 $repo_url 克隆 luci-app-timecontrol 仓库失败" >&2
         exit 1
     fi
@@ -153,7 +153,9 @@ update_smartdns() {
         108-smartdns-cname-loop.patch \
         109-smartdns-idle-wakeup.patch \
         110-smartdns-startup-stop.patch \
-        111-smartdns-signal-log.patch
+        111-smartdns-signal-log.patch \
+        112-smartdns-download-proxy.patch \
+        113-smartdns-best-probe.patch
     do
         install -Dm644 "$BASE_PATH/patches/$patch_name" "$SMARTDNS_DIR/patches/$patch_name" || return 1
     done
@@ -171,13 +173,15 @@ update_smartdns() {
         echo "错误：未能检出审核过的 SmartDNS 界面 ${LUCI_APP_SMARTDNS_COMMIT}。" >&2
         return 1
     fi
+    # The status parser expects BusyBox output even if another nslookup is installed.
+    git -C "$LUCI_APP_SMARTDNS_DIR" apply "$BASE_PATH/patches/luci-smartdns-status.patch" || return 1
 }
 
 
 update_mwan3_fw4() {
     local mwan3_repo="https://github.com/dl12345/mwan3.git"
     local luci_app_mwan3_repo="https://github.com/dl12345/luci-app-mwan3.git"
-    local mwan3_branch="openwrt-25.12"
+    # Paired openwrt-25.12 sources.
     local mwan3_dir="$BUILD_DIR/feeds/packages/net/mwan3"
     local luci_app_mwan3_dir="$BUILD_DIR/feeds/luci/applications/luci-app-mwan3"
 
@@ -185,13 +189,13 @@ update_mwan3_fw4() {
     mkdir -p "$(dirname "$mwan3_dir")" "$(dirname "$luci_app_mwan3_dir")"
     rm -rf "$mwan3_dir" "$luci_app_mwan3_dir"
 
-    if ! git_retry clone --depth 1 -b "$mwan3_branch" "$mwan3_repo" "$mwan3_dir"; then
+    if ! checkout_package_source "$mwan3_repo" cdd4fc56f4de9ccf56d40d6dc04a5b6a4e5a0ae6 "$mwan3_dir"; then
         echo "错误：从 $mwan3_repo 克隆 mwan3 仓库失败" >&2
         exit 1
     fi
 
     echo "正在更新 luci-app-mwan3 fw4 适配版本..."
-    if ! git_retry clone --depth 1 -b "$mwan3_branch" "$luci_app_mwan3_repo" "$luci_app_mwan3_dir"; then
+    if ! checkout_package_source "$luci_app_mwan3_repo" 1e8513a69cff32da3dd82c342151cdb4a991c2b7 "$luci_app_mwan3_dir"; then
         echo "错误：从 $luci_app_mwan3_repo 克隆 luci-app-mwan3 仓库失败" >&2
         exit 1
     fi
@@ -208,16 +212,11 @@ update_diskman() {
 
         # A sparse checkout can start background maintenance during a lazy
         # fetch. This clone is removed immediately after copying the package.
-        if ! git_retry clone --config maintenance.auto=false --filter=blob:none --no-checkout "$repo_url" diskman; then
+        if ! checkout_package_source "$repo_url" c20df1d4f40d86e32fd919f33122b2a48f8a99b4 diskman applications/luci-app-diskman; then
             echo "错误：从 $repo_url 克隆 diskman 仓库失败" >&2
             exit 1
         fi
         cd diskman || return
-
-        git_retry sparse-checkout init --cone
-        git_retry sparse-checkout set applications/luci-app-diskman || return
-
-        git_retry checkout --quiet
 
         mv applications/luci-app-diskman ../luci-app-diskman || return
         cd .. || return
@@ -239,16 +238,11 @@ _sync_luci_lib_docker() {
         mkdir -p "$BUILD_DIR/feeds/luci/libs" || return
         cd "$BUILD_DIR/feeds/luci/libs" || return
 
-        if ! git_retry clone --config maintenance.auto=false --filter=blob:none --no-checkout "$repo_url" luci-lib-docker-tmp; then
+        if ! checkout_package_source "$repo_url" 98a663449208b65e68702ad0f3ad61c536bfa40c luci-lib-docker-tmp collections/luci-lib-docker; then
             echo "错误：从 $repo_url 克隆 luci-lib-docker 仓库失败" >&2
             exit 1
         fi
         cd luci-lib-docker-tmp || return
-
-        git_retry sparse-checkout init --cone
-        git_retry sparse-checkout set collections/luci-lib-docker || return
-
-        git_retry checkout --quiet
 
         mv collections/luci-lib-docker ../luci-lib-docker || return
         cd .. || return
@@ -275,16 +269,11 @@ update_dockerman() {
         cd "$BUILD_DIR/feeds/luci/applications" || return
         \rm -rf "luci-app-dockerman"
 
-        if ! git_retry clone --config maintenance.auto=false --filter=blob:none --no-checkout "$repo_url" dockerman; then
+        if ! checkout_package_source "$repo_url" 6fd9937954e0b080bf07967182d714ea21fe7eb1 dockerman applications/luci-app-dockerman; then
             echo "错误：从 $repo_url 克隆 dockerman 仓库失败" >&2
             exit 1
         fi
         cd dockerman || return
-
-        git_retry sparse-checkout init --cone
-        git_retry sparse-checkout set applications/luci-app-dockerman || return
-
-        git_retry checkout --quiet
 
         mv applications/luci-app-dockerman ../luci-app-dockerman || return
         cd .. || return
@@ -306,7 +295,7 @@ add_quickfile() {
     local temporary
     temporary=$(mktemp -d "$BUILD_DIR/.quickfile-source.XXXXXX") || return 1
     echo "正在添加 luci-app-quickfile..."
-    if ! git_retry clone --depth 1 "$repo_url" "$temporary/source"; then
+    if ! checkout_package_source "$repo_url" ef2ca5d16ad1156539930d8763c3069f6ac4eb12 "$temporary/source"; then
         echo "错误：从 $repo_url 克隆 luci-app-quickfile 仓库失败" >&2
         rm -rf -- "$temporary"
         return 1

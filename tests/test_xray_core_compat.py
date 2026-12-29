@@ -399,11 +399,11 @@ class GoToolchainSourceUpdate(unittest.TestCase):
         command = r'''
 cd "$BUILD_DIR" || exit
 . "$BASE_PATH/update.sh" || exit
-git_retry() {
+checkout_package_source() {
     [[ "$CLONE_FAIL" == 0 ]] || return 1
-    [[ "$1" == clone && "$2" == --depth && "$3" == 1 && "$4" == -b && "$5" == 27.x && "$6" == https://github.com/sbwml/packages_lang_golang ]] || return 2
-    mkdir -p "$7/golang" || return
-    cp "$GO_FIXTURE" "$7/golang/Makefile"
+    [[ "$1" == https://github.com/sbwml/packages_lang_golang && "$2" == f6dc3b9748b0ed1ed38933f913e1516e187868d2 ]] || return 2
+    mkdir -p "$3/golang" || return
+    cp "$GO_FIXTURE" "$3/golang/Makefile"
 }
 mv() {
     if [[ "${PUBLISH_FAIL:-0}" == 1 && "$2" == */source ]]; then return 1; fi

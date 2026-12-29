@@ -406,7 +406,7 @@ class WorkflowGates(unittest.TestCase):
         workflow = self.read_workflow("release_wrt_all.yml")
         self.assertEqual(workflow["jobs"]["release"]["uses"], "./.github/workflows/release_wrt.yml")
         release = self.read_workflow("release_wrt.yml")
-        self.assertEqual(release["jobs"]["build"].get("needs"), "ssrplus-gate")
+        self.assertIn("ssrplus-gate", release["jobs"]["build"]["needs"])
 
 
 if __name__ == "__main__":

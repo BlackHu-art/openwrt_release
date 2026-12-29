@@ -16,6 +16,53 @@ PATCH = ROOT / "wrt_core/patches/102-smartdns-dhcp-option.patch"
 
 
 class SmartdnsInit(unittest.TestCase):
+    def test_download_proxy_is_scoped_to_one_file_even_after_failure(self):
+        with tempfile.TemporaryDirectory(prefix="smartdns-download-proxy-") as temporary:
+            work = Path(temporary)
+            source = work / INIT
+            source.parent.mkdir(parents=True)
+            source.write_bytes(ORIGINAL.read_bytes())
+            patch = ROOT / "wrt_core/patches/112-smartdns-download-proxy.patch"
+            subprocess.run(["git", "apply", str(patch)], cwd=work, check=True)
+            function = re.search(r"^download_file\(\) \{.*?^\}", source.read_text(), re.M | re.S)
+            self.assertIsNotNone(function)
+            script = function.group() + r'''
+unset http_proxy https_proxy
+SMARTDNS_DOWNLOAD_TMP_DIR=tmp
+SMARTDNS_DOWNLOAD_DIR=out
+mkdir tmp out || exit 2
+config_get() {
+    case "$1" in
+        url) url="https://example.invalid/$2" ;;
+        name) name="$2" ;;
+        filetype) filetype=other ;;
+    esac
+}
+config_get_bool() {
+    case "$2" in direct*) use_proxy=0 ;; *) use_proxy=1 ;; esac
+}
+uci() { echo http://192.0.2.9:3128; }
+wget() {
+    printf '%s %s %s\n' "$name" "${http_proxy:-none}" "${https_proxy:-none}" >> calls
+    [ "$name" != failed ] || return 1
+    echo success > "tmp/$name"
+}
+download_file proxied || exit 3
+download_file direct1 || exit 4
+download_file failed && exit 5
+download_file direct2 || exit 6
+'''
+            result = subprocess.run([bash_executable(), "-c", script], cwd=work, capture_output=True,
+                                    text=True, timeout=10)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            proxy = "http://192.0.2.9:3128"
+            self.assertEqual((work / "calls").read_text().splitlines(), [
+                f"proxied {proxy} {proxy}", "direct1 none none",
+                f"failed {proxy} {proxy}", "direct2 none none",
+            ])
+            self.assertEqual(sorted(p.name for p in (work / "out").iterdir()),
+                             ["direct1", "direct2", "proxied"])
+
     def test_service_setup_does_not_duplicate_the_dns_option(self):
         data = ORIGINAL.read_bytes()
         self.assertEqual(hashlib.sha256(data).hexdigest(),

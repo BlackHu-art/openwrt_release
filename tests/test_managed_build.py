@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Exercise production source preparation using real local package payloads."""
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -105,8 +106,11 @@ grep -q '^PKG_VERSION:=26.10.21$' "$target/xray-core/Makefile"
 fix_sing_box_compat "$target/sing-box"
 fix_sing_box_compat "$target/sing-box"
 grep -Fxq 'PKG_VERSION:=1.14.3' "$BASE_PATH/managed/packages/sing-box/Makefile"
-grep -Fxq 'PKG_VERSION:=1.14.10' "$target/sing-box/Makefile"
-grep -Fxq 'PKG_HASH:=c7c296e8fd4dea034a05faf1e6b745bf7fb3575558fdf8c76924e9113a8b7056' "$target/sing-box/Makefile"
+grep -Fxq 'PKG_VERSION:=1.14.12' "$target/sing-box/Makefile"
+grep -Fxq 'PKG_HASH:=ea288734cd179247ddf340053c51f67b3cab3fec9ef0cd5cc7a4ab16d81f2c12' "$target/sing-box/Makefile"
+sed '/^PKG_VERSION:=/d; /^PKG_HASH:=/d' "$BASE_PATH/managed/packages/sing-box/Makefile" > "$target/original-options"
+sed '/^PKG_VERSION:=/d; /^PKG_HASH:=/d' "$target/sing-box/Makefile" > "$target/build-options"
+cmp "$target/original-options" "$target/build-options"
 sed 's/^PKG_HASH:=.*/PKG_HASH:=unexpected/' "$target/sing-box/Makefile" > "$target/changed"
 cp "$target/changed" "$target/sing-box/Makefile"
 if fix_sing_box_compat "$target/sing-box"; then exit 1; fi
@@ -116,6 +120,17 @@ grep -q '^PKG_VERSION:=26.10.21$' "$BASE_PATH/managed/packages/xray-core/Makefil
 fix_xray_core_compat "$target/xray-core"
 ''')
         self.assert_ok(result)
+
+    def test_sing_box_rejects_a_silently_skipped_patch(self):
+        result = self.run_stage('''
+target="$BUILD_DIR/feeds/custom_feed/sing-box"
+install_managed_package sing-box "$target"
+plugin_apply_patch() { return 0; }
+if fix_sing_box_compat "$target"; then exit 1; fi
+cmp "$BASE_PATH/managed/packages/sing-box/Makefile" "$target/Makefile"
+''')
+        self.assert_ok(result)
+        self.assertIn("sing-box 补丁结果", result.stderr)
 
     def test_tcping_refresh_checks_local_fw_source_without_network_or_changes(self):
         result = self.run_stage('''
@@ -214,12 +229,21 @@ cmp "$BUILD_DIR/oaf-before" "$BUILD_DIR/oaf-after"
 
     @unittest.skipIf(os.name == "nt", "complete feed materialization restores real symlinks in Linux CI")
     def test_custom_feed_imports_managed_packages_locally_before_indexing(self):
+        receipt = ROOT / "wrt_core/compat/openclash-runtime/sources.json"
+        source = json.loads(receipt.read_text(encoding="utf-8"))["source"]
+        self.assertEqual(source["tracking"], "pinned")
+        self.assertRegex(source["reviewed_snapshot_commit"], r"^[a-f0-9]{40}$")
+        self.environment["EXPECTED_SMALL_PACKAGE"] = source["reviewed_snapshot_commit"]
         result = self.run_stage('''
 FEEDS_CONF=feeds.conf.default
 : > "$BUILD_DIR/$FEEDS_CONF"
 sync_sparse_packages_to_feed_dir() {
     local url=$1 branch=$2 target=$3 label=$4 package
     shift 4
+    if [[ "$url" == "https://github.com/kenzok8/small-package.git" ]]; then
+        [[ "$branch" == "$EXPECTED_SMALL_PACKAGE" ]] || return 94
+        printf '%s\\n' "$@" > "$BUILD_DIR/small-package-selection"
+    fi
     for package in "$@"; do
         case "$package" in
             luci-app-ssr-plus|xray-core|chinadns-ng|dns2socks|dns2tcp|lua-neturl|microsocks|mosdns|shadowsocks-rust|shadowsocksr-libev|simple-obfs|tcping|v2ray-plugin|ipt2socks|upx|sing-box|luci-app-homeproxy|oaf|open-app-filter|luci-app-oaf|luci-app-istorex|quickstart|luci-app-quickstart|luci-app-store|taskd|luci-lib-taskd|luci-lib-xterm)
@@ -239,6 +263,8 @@ run_feed_index() {
     test -L "$BUILD_DIR/feeds/custom_feed"
 }
 install_custom_feed
+grep -Fxq v2ray-geodata "$BUILD_DIR/small-package-selection"
+grep -Fxq luci-app-openclash "$BUILD_DIR/small-package-selection"
 grep -Fq "src-link custom_feed $BUILD_DIR/custom_feed" "$BUILD_DIR/$FEEDS_CONF"
 test -f "$BUILD_DIR/feeds/custom_feed/luci-app-istorex/Makefile"
 ''')

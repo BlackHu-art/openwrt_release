@@ -147,7 +147,8 @@ for workflow_path in [
     ".github/workflows/release_wrt_all.yml",
 ]:
     workflow = load_workflow(workflow_path)
-    require(workflow_path, "- supergateway_s20m_immwrt")
+    if not workflow_path.endswith("_all.yml"):
+        require(workflow_path, "- supergateway_s20m_immwrt")
     trigger = workflow.get("on", workflow.get(True))
     assert isinstance(trigger, dict), f"{workflow_path}: invalid on section"
     assert "push" not in trigger and "schedule" not in trigger, (
@@ -155,14 +156,18 @@ for workflow_path in [
     )
 
 release = read(".github/workflows/release_wrt.yml")
-assert "${{ inputs.model }}_${{ env.BUILD_DATE }}" in release
-assert "KEEP_RELEASE=2" in release
-assert "KMOD_ARCHIVE" in release
 assert "workflow_call:" in release
-
+assert "uses: ./.github/workflows/release_device.yml" in release
+assert "firmware_outputs.py matrix" in release
 batch = read(".github/workflows/release_wrt_all.yml")
 assert "uses: ./.github/workflows/release_wrt.yml" in batch
-assert "matrix.model" in batch
+assert "model: all" in batch
+device = read(".github/workflows/release_device.yml")
+assert "firmware_outputs.py verify" in device
+assert "firmware_release.py publish" in device
+for data in (release, batch, device):
+    for unsafe in ("KEEP_RELEASE", "KEEP_RUNS", "cleanup-tag", "gh release delete", "-X DELETE"):
+        assert unsafe not in data
 
 VIKINGYFY_REPO_URL = "https://github.com/VIKINGYFY/immortalwrt.git"
 VIKINGYFY_PIN = "3fd1e27a511851b41cf082b067b60099e8e026c4"

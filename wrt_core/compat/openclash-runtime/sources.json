@@ -4,7 +4,7 @@
     "repository": "kenzok8/small-package",
     "upstream_path": "luci-app-openclash",
     "tracking": "pinned",
-    "reviewed_snapshot_commit": "02f442c8167f8cb1ef994c2c7e3d1f3639362d10",
+    "reviewed_snapshot_commit": "ceb943b263e5e5253ba4ca764ed793571faeb96e",
     "reviewed_subtree": "d544bd03cdaae26d19836bd911875458ba9cae76",
     "version": "0.48.002"
   },
@@ -25,7 +25,8 @@
     "d646939708769bb9a8008a208fc4e63550eb0ab1",
     "6d89d14164d5daaadb1cb2a5cc98bbf8e67cd0ca",
     "31e4bd908376640ab60a5f284cb08bbe7b66dca4",
-    "a5624cb079a9adce058555fe626f7bb318c93d39"
+    "a5624cb079a9adce058555fe626f7bb318c93d39",
+    "f393cedafad47249c919e30c2d229cfc8438bf58"
   ],
   "files": {
     "luasrc/controller/openclash.lua": "f04546b358bdcb7e8c98a93b5980eec30bbb6304",

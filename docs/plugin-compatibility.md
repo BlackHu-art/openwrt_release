@@ -1,10 +1,16 @@
 # 插件兼容修复与编译入口
 
 SSR 与已选共享核心固定到 `fw876/helloworld@v198.2`；Passwall1 与 Passwall2 均已移除。
-共享 Xray 原始输入为 fw876 `26.10.21-r2` 完整配方及十份补丁，构建副本移植 UPX 复用后派生为 r3，要求 Go >=1.27.3；
-sing-box 由固定的 `1.14.3` 配方在构建副本升级到 `1.14.10`，其他插件选择不变。旧 SSR 启动/DNS 修复仅用于历史回归。
+共享 Xray 原始输入为 fw876 `26.10.21-r2` 完整配方及十份补丁，构建副本应用 UPX 复用、Naive 链接参数及增量构建修复后为 `26.10.21-r5`，要求 Go >=1.27.3。
+sing-box 由固定的 `1.14.3` 配方在构建副本升级到[稳定版 1.14.12](https://github.com/SagerNet/sing-box/releases/tag/v1.14.12)，保留原有编译选项。
+构建时校验[补丁](../wrt_core/patches/sing-box-1.14.12.patch)前后的完整配方。旧 SSR 启动/DNS 修复仅用于历史回归。
 项目标准 `build.sh` / GitHub Actions 在源码准备阶段应用当前集成调整，
 完整范围见 [fw876 集成说明](fw876-core-migration.md)。
+
+2026-12-29 核对 [small-package 的 9 个提交](https://github.com/kenzok8/small-package/compare/02f442c8167f8cb1ef994c2c7e3d1f3639362d10...ceb943b263e5e5253ba4ca764ed793571faeb96e)后，
+将指定目录的来源固定到 `ceb943b263e5e5253ba4ca764ed793571faeb96e`。27 个候选目录中只有
+`v2ray-geodata` 变化，更新 [GeoSite 域名列表](https://github.com/v2fly/domain-list-community/releases/tag/20261228130419)及其校验值。
+OpenClash 仍为 0.48.002。small-package 中的 sing-box 测试版不在导入列表内。
 
 当前 AX6600 的 `jdcloud_ipq60xx_immwrt.config` 已启用 SSR Plus、OpenClash 和 AdGuard Home。
 `jdcloud_ipq60xx_libwrt.config` 启用 OpenClash/ADG，SSR 需由最终配置选中；

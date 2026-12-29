@@ -9,6 +9,25 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 BASH = os.environ.get("BASH") or shutil.which("bash")
+GEOIP_ORIGINAL = (
+    b"GEOIP_VER:=202612050636\n"
+    b"GEOIP_FILE:=geoip.dat.$(GEOIP_VER)\r\n"
+    b"define Download/geoip\r\n"
+    b"  URL:=https://github.com/v2fly/geoip/releases/download/$(GEOIP_VER)/\r\n"
+    b"  URL_FILE:=geoip.dat\r\n"
+    b"  FILE:=$(GEOIP_FILE)\r\n"
+    b"  HASH:=abfb82e23d03573848fd58c2504813a95ad409abec6e2b234f287a69bae54579\n"
+    b"endef\r\n"
+)
+GEOIP_CN = (GEOIP_ORIGINAL.replace(b":=geoip.dat", b":=geoip-only-cn-private.dat")
+            .replace(b"abfb82e23d03573848fd58c2504813a95ad409abec6e2b234f287a69bae54579",
+                     b"8d7156bb28f76e26eed184e39cf3f87e27300f0844086e998f448bb681ed62ba"))
+GEOIP_STAGE = r'''
+source "$BASE_PATH/update.sh"
+wget_retry() { touch "$BUILD_DIR/network"; return 71; }
+curl_retry() { touch "$BUILD_DIR/network"; return 72; }
+update_geoip
+'''
 NETCONTROL_FIXTURE = ROOT / "tests/fixtures/netcontrol/61364846"
 S20M_CORE = "c377f2a9263b499a6656a290481e19a9824629ea"
 FORTIFY_PATCH = "003-stdio.h-ignore-Wformat-nonliteral-in-snprintf-and-sp.patch"
@@ -25,6 +44,84 @@ class UpstreamBuildFixes(unittest.TestCase):
                            BASE_PATH=(ROOT / "wrt_core").as_posix(), LC_ALL="C")
         return subprocess.run([BASH, "--noprofile", "--norc", "-c", source, "upstream-fix", *map(str, arguments)],
                               cwd=ROOT, env=environment, capture_output=True, text=True, timeout=30)
+
+    def test_geoip_uses_pinned_cn_private_data_offline_without_reformatting_the_recipe(self):
+        path = self.build / "package/feeds/custom_feed/v2ray-geodata/Makefile"
+        path.parent.mkdir(parents=True)
+        other = b"GEOSITE_VER:=20261228130419\n\t$(INSTALL_DATA) $(DL_DIR)/$(GEOIP_FILE) $(1)/geoip.dat\r\n"
+        for original, expected in ((GEOIP_ORIGINAL, GEOIP_CN),
+                                   (GEOIP_ORIGINAL.replace(b"\r\n", b"\n"), GEOIP_CN.replace(b"\r\n", b"\n"))):
+            path.write_bytes(original + other)
+            for attempt in range(2):
+                before = path.stat()
+                result = self.shell(GEOIP_STAGE)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertFalse((self.build / "network").exists())
+                self.assertEqual(path.read_bytes(), expected + other)
+                self.assertEqual(path.stat().st_mode, before.st_mode)
+                if attempt:
+                    self.assertEqual(path.stat().st_mtime_ns, before.st_mtime_ns)
+
+    def test_geoip_rejects_drift_and_partial_changes_without_writes(self):
+        path = self.build / "package/feeds/custom_feed/v2ray-geodata/Makefile"
+        path.parent.mkdir(parents=True)
+        self.assertNotEqual(self.shell(GEOIP_STAGE).returncode, 0)
+        for original in (GEOIP_ORIGINAL, GEOIP_CN):
+            for before, wrong in ((b"202612050636", b"202612050637"), (b"github.com", b"other.example"),
+                                  (b"URL_FILE:=", b"URL_FILE:=other-"), (b"GEOIP_FILE:=", b"GEOIP_FILE:=wrong-"),
+                                  (b"FILE:=$(GEOIP_FILE)", b"FILE:=unknown"), (b"HASH:=", b"HASH:=0")):
+                with self.subTest(field=before, converted=original == GEOIP_CN):
+                    data = original.replace(before, wrong)
+                    path.write_bytes(data)
+                    self.assertNotEqual(self.shell(GEOIP_STAGE).returncode, 0)
+                    self.assertEqual(path.read_bytes(), data)
+            for data in (original * 2, original + b"override GEOIP_VER:=1\n"):
+                path.write_bytes(data)
+                self.assertNotEqual(self.shell(GEOIP_STAGE).returncode, 0)
+                self.assertEqual(path.read_bytes(), data)
+        for data in (GEOIP_ORIGINAL.replace(b"geoip.dat", b"geoip-only-cn-private.dat", 1),
+                     GEOIP_ORIGINAL.replace(b"geoip.dat", b"geoip-only-cn-private.dat")):
+            path.write_bytes(data)
+            self.assertNotEqual(self.shell(GEOIP_STAGE).returncode, 0)
+            self.assertEqual(path.read_bytes(), data)
+        self.assertFalse((self.build / "network").exists())
+        self.assertEqual(list(path.parent.iterdir()), [path])
+
+    @unittest.skipIf(os.name == "nt", "OpenWrt package links are created on Linux")
+    def test_geoip_follows_feed_links_only_within_this_build(self):
+        package = self.build / "package/feeds/custom_feed/v2ray-geodata"
+        package.parent.mkdir(parents=True)
+        with tempfile.TemporaryDirectory() as external:
+            target = Path(external) / "Makefile"
+            target.write_bytes(GEOIP_ORIGINAL)
+            package.symlink_to(target.parent, target_is_directory=True)
+            self.assertNotEqual(self.shell(GEOIP_STAGE).returncode, 0)
+            self.assertEqual(target.read_bytes(), GEOIP_ORIGINAL)
+        package.unlink()
+        target = self.build / "custom_feed/v2ray-geodata/Makefile"
+        target.parent.mkdir(parents=True)
+        target.write_bytes(GEOIP_ORIGINAL)
+        package.symlink_to(target.parent, target_is_directory=True)
+        result = self.shell(GEOIP_STAGE)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertTrue(package.is_symlink())
+        self.assertEqual(target.read_bytes(), GEOIP_CN)
+
+    def test_geoip_failure_stops_post_install_even_without_errexit(self):
+        result = self.shell(r'''
+source "$BASE_PATH/update.sh"
+DOCKER_STACK_SELECTED=0
+for helper in verify_custom_feed_installed_paths docker_stack_sync_nftables_compat_if_selected \
+    fix_easytier_lua update_adguardhome update_script_priority fix_opkg_check fix_netfilter_kmod_clash \
+    fix_quectel_cm install_pbr_cmcc fix_pbr_ip_forward; do
+    eval "$helper() { :; }"
+done
+update_geoip() { return 42; }
+fix_openssl_ktls() { touch "$BUILD_DIR/continued"; }
+stage_post_install_package_fixes
+''')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse((self.build / "continued").exists())
 
     def test_preview_from_unrelated_directory_uses_script_repository(self):
         result = self.shell('cd "$BUILD_DIR" && bash "$BASE_PATH/../build.sh" x64_immwrt config_preview')
@@ -118,6 +215,40 @@ update_ath11k_fw
         (writer / "luci-app-netcontrol/Makefile").write_text("PKG_NAME:=unreviewed-newer-package\n")
         git("commit", "-qam", "unreviewed newer default branch")
         return writer, reviewed
+
+    def test_package_checkout_uses_reviewed_revision_in_full_and_sparse_trees(self):
+        donor, reviewed = self.netcontrol_donor(with_second_package=True)
+        script = '''set -euo pipefail
+source "$BASE_PATH/modules/network.sh"
+NETWORK_RETRY_MAX=1
+checkout_package_source "$@"
+'''
+        for name, selection in (("full", []), ("sparse", ["luci-app-netcontrol"])):
+            target = self.build / name
+            result = self.shell(script, donor.as_uri(), reviewed, target, *selection)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual((target / "luci-app-netcontrol/Makefile").read_bytes(),
+                             (NETCONTROL_FIXTURE / "luci-app-netcontrol/Makefile").read_bytes())
+            self.assertEqual((target / "second-package/Makefile").is_file(), not selection)
+            head = subprocess.check_output(["git", "-C", target, "rev-parse", "HEAD"], text=True)
+            self.assertEqual(head.strip(), reviewed)
+
+    def test_package_checkout_cannot_use_branch_or_fall_back_or_overwrite(self):
+        donor, reviewed = self.netcontrol_donor()
+        script = '''set -euo pipefail
+source "$BASE_PATH/modules/network.sh"
+NETWORK_RETRY_MAX=1
+checkout_package_source "$@"
+'''
+        for revision in ("main", "0" * 40, reviewed):
+            target = self.build / revision
+            if revision == reviewed:
+                target.mkdir()
+                (target / "keep").write_text("original")
+            result = self.shell(script, donor.as_uri(), revision, target)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertFalse((target / "luci-app-netcontrol").exists())
+        self.assertEqual((target / "keep").read_text(), "original")
 
     def test_pinned_sparse_package_copies_reviewed_recipe_helpers_and_modes(self):
         donor, reviewed = self.netcontrol_donor()

@@ -311,10 +311,10 @@ install_custom_feed() {
 
     # 统一从外部仓库同步指定包，避免分散维护 feeds.conf。
     custom_feed_sources=(
-        "kenzok8/small-package|https://github.com/kenzok8/small-package.git|02f442c8167f8cb1ef994c2c7e3d1f3639362d10|${base_custom_feed_packages[*]}"
-        "sbwml/luci-app-mosdns|https://github.com/sbwml/luci-app-mosdns.git|v5|luci-app-mosdns"
-        "sirpdboy/luci-app-partexp|https://github.com/sirpdboy/luci-app-partexp.git|main|luci-app-partexp"
-        "nikkinikki-org/OpenWrt-nikki|https://github.com/nikkinikki-org/OpenWrt-nikki.git|main|nikki luci-app-nikki mihomo-meta"
+        "kenzok8/small-package|https://github.com/kenzok8/small-package.git|ceb943b263e5e5253ba4ca764ed793571faeb96e|${base_custom_feed_packages[*]}"
+        "sbwml/luci-app-mosdns|https://github.com/sbwml/luci-app-mosdns.git|a8a6caffe04167dbb17407a63463eb4ce7243873|luci-app-mosdns"
+        "sirpdboy/luci-app-partexp|https://github.com/sirpdboy/luci-app-partexp.git|ef79d6b8c7f1e4d476be55dabb4c34d5b7f334c5|luci-app-partexp"
+        "nikkinikki-org/OpenWrt-nikki|https://github.com/nikkinikki-org/OpenWrt-nikki.git|2f47af550bc2562f103b4966f494e456b0e0b931|nikki luci-app-nikki mihomo-meta"
     )
     # S20M already selects Netcontrol, but its pinned core and 24.10 LuCI feed
     # do not contain that recipe. Keep the canonical source pinned and scoped
@@ -359,7 +359,7 @@ install_custom_feed() {
         fi
     fi
 
-    if ! sync_repo_root_package_to_feed_dir "https://github.com/adminchenyu/eMMC-Health.git" "main" "$custom_feed_dir" "adminchenyu/eMMC-Health" "luci-app-emmc-health"; then
+    if ! sync_repo_root_package_to_feed_dir "https://github.com/adminchenyu/eMMC-Health.git" "main" "$custom_feed_dir" "adminchenyu/eMMC-Health" "luci-app-emmc-health" "f17cbea85ebcb9071b659ac7bafd2c56a9de7b3c"; then
         rm -rf "$custom_feed_dir"
         return 1
     fi

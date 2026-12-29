@@ -154,26 +154,13 @@ update_lucky() {
 
         echo "正在从 $lucky_repo_url 稀疏检出 luci-app-lucky 和 lucky..."
 
-        if ! git_retry clone --depth 1 --filter=blob:none --no-checkout "$lucky_repo_url" "$tmp_dir"; then
-            echo "错误：从 $lucky_repo_url 克隆仓库失败" >&2
+        if ! checkout_package_source "$lucky_repo_url" 6a45642e369c70d8eb4ecb7aba092e2787d42dfb "$tmp_dir" luci-app-lucky lucky ||
+           ! cp -rf "$tmp_dir/luci-app-lucky/." "$luci_app_lucky_dir/" ||
+           ! cp -rf "$tmp_dir/lucky/." "$lucky_dir/"; then
+            echo "错误：无法同步已核对的 lucky 版本。" >&2
             rm -rf "$tmp_dir"
-            return 0
+            return 1
         fi
-
-        pushd "$tmp_dir" >/dev/null
-        git_retry sparse-checkout init --cone
-        git_retry sparse-checkout set luci-app-lucky lucky || {
-            echo "错误：稀疏检出 luci-app-lucky 或 lucky 失败" >&2
-            popd >/dev/null
-            rm -rf "$tmp_dir"
-            return 0
-        }
-        git_retry checkout --quiet
-
-        \cp -rf "$tmp_dir/luci-app-lucky/." "$luci_app_lucky_dir/"
-        \cp -rf "$tmp_dir/lucky/." "$lucky_dir/"
-
-        popd >/dev/null
         rm -rf "$tmp_dir"
         echo "luci-app-lucky 和 lucky 源代码更新完成。"
     fi

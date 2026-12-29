@@ -32,10 +32,10 @@ $ciRuns.workflow_runs | Select-Object id,run_attempt,head_sha,event,status,concl
 | --- | --- |
 | [test_ssrplus.yml](../../.github/workflows/test_ssrplus.yml) | 匹配 paths 的 push/PR 自动运行，也支持手动与其他工作流调用；当前为全项目回归门禁，名称不代表仅测试 SSR |
 | [build_wrt.yml](../../.github/workflows/build_wrt.yml) | 手动指定设备与可选 fragments；先通过回归，再构建，固件上传为 Actions artifact |
-| [release_wrt.yml](../../.github/workflows/release_wrt.yml) | 手动或被调用；先通过回归，再构建并发布 GitHub Release，另含旧发布清理逻辑 |
-| [release_wrt_all.yml](../../.github/workflows/release_wrt_all.yml) | 手动批量调用单设备发布流程；每个设备仍受回归门禁约束 |
+| [release_wrt.yml](../../.github/workflows/release_wrt.yml) | 在 master 手动或被调用，统一回归后按配置构建并创建新 Release，保留旧版本 |
+| [release_wrt_all.yml](../../.github/workflows/release_wrt_all.yml) | 手动展开全量配置，共享一次回归，按机型单独发布 |
 
-普通 push 不自动开始完整固件编译；仅改文档也可能不命中回归 paths。
+[发布规则与重跑说明](releases.md)包含按配置查询新版的方法。普通 push 不自动开始完整固件编译。仅改文档也可能不命中回归 paths。
 手动构建/发布时必须核对执行 ref、`model`、`add_fragments` 和 `remove_fragments`。
 发布会写入远端 Release 和标签，不能把它当作读取 CI 的排错操作。
 

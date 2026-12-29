@@ -44,7 +44,7 @@ class QuickFileSource(unittest.TestCase):
             script = '''set -euo pipefail
 source "$BASE_PATH/modules/package_source_updates.sh"
 python3() { "$TEST_PYTHON" "$@"; }
-git_retry() { mkdir -p "${!#}"; cp -R "$TEST_SOURCE/." "${!#}/"; }
+checkout_package_source() { [[ "$2" == ef2ca5d16ad1156539930d8763c3069f6ac4eb12 ]] || return 1; mkdir -p "$3"; cp -R "$TEST_SOURCE/." "$3/"; }
 add_quickfile
 '''
             def prepare():
@@ -111,7 +111,7 @@ add_quickfile
                 script = '''set -euo pipefail
 source "$BASE_PATH/modules/package_source_updates.sh"
 python3() { "$TEST_PYTHON" "$@"; }
-git_retry() { mkdir -p "${!#}"; cp -R "$TEST_SOURCE/." "${!#}/"; }
+checkout_package_source() { [[ "$2" == ef2ca5d16ad1156539930d8763c3069f6ac4eb12 ]] || return 1; mkdir -p "$3"; cp -R "$TEST_SOURCE/." "$3/"; }
 mkdir -p "$BUILD_DIR/package/emortal/quickfile"
 add_quickfile
 cmp "$TEST_SOURCE/quickfile/Makefile" "$BUILD_DIR/package/emortal/quickfile/quickfile/Makefile"

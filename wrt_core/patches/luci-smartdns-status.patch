@@ -1,0 +1,16 @@
+From fa9ea5296baa0e60febd184c821702f39cc06a00 Mon Sep 17 00:00:00 2001
+Subject: [PATCH] luci-app-smartdns: use BusyBox for the status probe
+
+Origin: https://github.com/smartdns/luci-app-smartdns/commit/fa9ea5296baa0e60febd184c821702f39cc06a00
+Only the status query applies to b98e23898f0d8b4432ae6a0a79e26ecc9b3ed555.
+
+diff --git a/root/usr/libexec/smartdns-status b/root/usr/libexec/smartdns-status
+--- a/root/usr/libexec/smartdns-status
++++ b/root/usr/libexec/smartdns-status
+@@ -79,5 +79,5 @@
+ 
+ # BusyBox nslookup emits Server: on receipt of a reply, including SERVFAIL and NXDOMAIN.
+-nslookup -type=soa -timeout=2 -retry=1 local "127.0.0.1:$port" 2>&1 | grep -q '^Server:' && report working
++busybox nslookup -type=soa -timeout=2 -retry=1 local "127.0.0.1:$port" 2>&1 | grep -q '^Server:' && report working
+ 
+ [ "$(get bind_device)" != "1" ] || report unchecked

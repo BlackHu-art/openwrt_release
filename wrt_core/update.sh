@@ -6,7 +6,7 @@ error_handler() {
 
 FEEDS_CONF="feeds.conf.default"
 GOLANG_REPO="https://github.com/sbwml/packages_lang_golang"
-GOLANG_BRANCH="27.x"
+GOLANG_COMMIT="f6dc3b9748b0ed1ed38933f913e1516e187868d2"  # 27.x, Go 1.27.5
 THEME_SET="argon"
 LAN_ADDR="10.0.0.1"
 
@@ -101,7 +101,7 @@ stage_pre_install_source_fixes() {
     update_oaf_deconfig || return 1
     add_timecontrol
     add_quickfile || return 1
-    update_lucky
+    update_lucky || return 1
     fix_rust_compile_error
     update_smartdns || return 1
     update_mwan3_fw4
@@ -114,8 +114,8 @@ stage_pre_install_source_fixes() {
     update_aurora || return 1
     update_aurora_config || return 1
     update_nginx_ubus_module
+    # 软件源和签名策略由各自的固件底座生成，首次启动时保留原配。
     check_default_settings
-    install_opkg_distfeeds
     fix_easytier_mk
     remove_attendedsysupgrade
     fix_kconfig_recursive_dependency || return 1
@@ -133,7 +133,7 @@ stage_post_install_package_fixes() {
     fix_easytier_lua
     update_adguardhome || return 1
     update_script_priority
-    update_geoip
+    update_geoip || return 1
     fix_openssl_ktls
     fix_opkg_check
     fix_netfilter_kmod_clash

@@ -65,18 +65,22 @@ GitHub tar 的 owner/group 为 0/root，普通文件 0664，可执行文件 / �
 
 解包后，[C 测试](../smartdns-runtime/queries.c) 直接编译已校验归档中的 DNS 编解码文件，
 并提取两个原始函数，用模拟的请求与插件状态验证行为。测试先在原版本复现问题，
-再按编号应用 100 至 111 全部补丁，复查以下修复。测试没有启动完整服务或实机联网。
+再按编号应用 100 至 113 全部补丁，复查以下修复。测试没有启动完整服务或实机联网。
 
 - [105 域名压缩](https://github.com/pymumu/smartdns/commit/deb4840d3cc7cfc87435b5607556d4a99c935ba8) 在哈希相同的情况下仍区分两个域名，重复的相同名称继续压缩。
 - [106 局域网 mDNS 查询](https://github.com/pymumu/smartdns/commit/4b962d9a71b3b5af6e8a1c2b8dc4017cd5242040) 等并行查询都结束后再判断超时，避免提前返回空答案。
 - [107 重复插件配置](https://github.com/pymumu/smartdns/commit/7cd21bb45404646bf807f97153e030501f328a6f) 保留第一次配置，文件不存在时仍报错。
 
-本轮移植的四项上游修改还要在 Linux 下编译完整守护进程，检查版本命令。该测试需要 OpenSSL 开发头文件。
+Linux 检查还会编译应用全部补丁后的完整守护进程，检查版本命令。该测试需要 OpenSSL 开发头文件。
 
 - [108 别名循环](https://github.com/smartdns/smartdns/commit/9d9d8db3daf801a841897bf14f0cea0c75a2a9a6)遇到多层循环时结束查询，避免缓存错误结果。
 - [109 空闲唤醒](https://github.com/smartdns/smartdns/commit/e42a44a83cb96f46abbcaeed17d93aed353f3cf1)在新查询到达后恢复 100 毫秒检查间隔。
 - [110 启动期间停止](https://github.com/smartdns/smartdns/commit/30f65fe5a5645b10d8fb75f4993e39a3b64dd0a7)保留提前收到的停止信号。
 - [111 退出日志](https://github.com/smartdns/smartdns/commit/d23cc930c663b345ffa37ca5805e1c960715edfd)将日志写入移出信号处理函数。
+- [112 下载代理](https://github.com/smartdns/smartdns/commit/29493df3c62b15b88cee39a4da8716ea59fa2be7)将每个文件的代理设置限制在本次下载中。[启动脚本测试](../../test_smartdns_init.py)检查下载成功和失败后，下一个文件都能按原设置直连。
+- [113 最佳测速结果](https://github.com/smartdns/smartdns/commit/b1a42a01ebacbc0538d86e751fb9521ba5347511)分别适配核心 47 的 IPv4、IPv4 映射地址和 IPv6 分支。[测速测试](../smartdns-runtime/speed.c)执行原有探测回调，验证首次实测替换缓存估值，后到的慢速结果不能覆盖较快的实测值。
+
+SmartDNS 界面继续固定在 [b98e238](https://github.com/smartdns/luci-app-smartdns/tree/b98e23898f0d8b4432ae6a0a79e26ecc9b3ed555)。仅回移 [fa9ea52 的状态查询修改](https://github.com/smartdns/luci-app-smartdns/commit/fa9ea5296baa0e60febd184c821702f39cc06a00)，显式用 BusyBox 的 nslookup 查询原有端口，避免其他版本输出不同导致误判。[适配测试](../../test_smartdns_compat.py)检查查询参数及原脚本变化时中止构建的行为。
 
 原 `.tar.zst` 的 `d7e149…` 已由固定 Git blob + GNU tar 1.35 / zstd 1.5.7 独立重现，
 原配方的 `5ef82e…` 生产环境无法从已过期日志恢复；没有把未证明的工具版本解释当成事实。

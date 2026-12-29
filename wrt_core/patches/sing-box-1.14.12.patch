@@ -1,4 +1,5 @@
-Source: https://github.com/immortalwrt/packages/commit/2ae29a3b91592a597af54299b48e99dd47d888fd
+Source: https://github.com/SagerNet/sing-box/releases/tag/v1.14.12
+Commit: 68c269c0f816ab3740a29f8531ba544e56694506
 Use the stable archive and its digest only. Keep custom_feed paths and build tags.
 
 --- a/Makefile
@@ -8,13 +9,13 @@ Use the stable archive and its digest only. Keep custom_feed paths and build tag
  
  PKG_NAME:=sing-box
 -PKG_VERSION:=1.14.3
-+PKG_VERSION:=1.14.10
++PKG_VERSION:=1.14.12
  PKG_RELEASE:=1
  
  PKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION).tar.gz
  PKG_SOURCE_URL:=https://codeload.github.com/SagerNet/sing-box/tar.gz/v$(PKG_VERSION)?
 -PKG_HASH:=9a8e3712a5f611ad95f1d16874bbdcdffbd3b8eed16dae2d71ce7042a33c3386
-+PKG_HASH:=c7c296e8fd4dea034a05faf1e6b745bf7fb3575558fdf8c76924e9113a8b7056
++PKG_HASH:=ea288734cd179247ddf340053c51f67b3cab3fec9ef0cd5cc7a4ab16d81f2c12
  
  PKG_LICENSE:=GPL-3.0-or-later
  PKG_LICENSE_FILES:=LICENSE

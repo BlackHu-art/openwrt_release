@@ -32,4 +32,5 @@ wrt_core/deconfig/test.config
 .taskmaster/
 .sisyphus/
 AGENTS.md
+!/AGENTS.md
 .omo/

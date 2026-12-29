@@ -67,30 +67,6 @@ EOF
 }
 
 
-install_opkg_distfeeds() {
-    local emortal_def_dir="$BUILD_DIR/package/emortal/default-settings"
-    local distfeeds_conf="$emortal_def_dir/files/99-distfeeds.conf"
-
-    if [ -d "$emortal_def_dir" ] && [ ! -f "$distfeeds_conf" ]; then
-        cat <<'EOF' >"$distfeeds_conf"
-src/gz openwrt_base https://downloads.immortalwrt.org/releases/24.10-SNAPSHOT/packages/aarch64_cortex-a53/base/
-src/gz openwrt_luci https://downloads.immortalwrt.org/releases/24.10-SNAPSHOT/packages/aarch64_cortex-a53/luci/
-src/gz openwrt_packages https://downloads.immortalwrt.org/releases/24.10-SNAPSHOT/packages/aarch64_cortex-a53/packages/
-src/gz openwrt_routing https://downloads.immortalwrt.org/releases/24.10-SNAPSHOT/packages/aarch64_cortex-a53/routing/
-src/gz openwrt_telephony https://downloads.immortalwrt.org/releases/24.10-SNAPSHOT/packages/aarch64_cortex-a53/telephony/
-EOF
-
-        sed -i "/define Package\/default-settings\/install/a\\
-\\t\$(INSTALL_DIR) \$(1)/etc\\n\
-\t\$(INSTALL_DATA) ./files/99-distfeeds.conf \$(1)/etc/99-distfeeds.conf\n" $emortal_def_dir/Makefile
-
-        sed -i "/exit 0/i\\
-[ -f \'/etc/99-distfeeds.conf\' ] && mv \'/etc/99-distfeeds.conf\' \'/etc/opkg/distfeeds.conf\'\n\
-sed -ri \'/check_signature/s@^[^#]@#&@\' /etc/opkg.conf\n" $emortal_def_dir/files/99-default-settings
-    fi
-}
-
-
 update_script_priority() {
     local qca_drv_path="$BUILD_DIR/package/feeds/nss_packages/qca-nss-drv/files/qca-nss-drv.init"
     if [ -d "${qca_drv_path%/*}" ] && [ -f "$qca_drv_path" ]; then
@@ -110,29 +86,58 @@ update_script_priority() {
 
 
 update_geoip() {
-    local geodata_path="$(get_custom_feed_package_dir)/v2ray-geodata/Makefile"
-    if [ -d "${geodata_path%/*}" ] && [ -f "$geodata_path" ]; then
-        local GEOIP_VER=$(awk -F"=" '/GEOIP_VER:=/ {print $NF}' $geodata_path | grep -oE "[0-9]{1,}")
-        if [ -n "$GEOIP_VER" ]; then
-            local base_url="https://github.com/v2fly/geoip/releases/download/${GEOIP_VER}"
-            local old_SHA256
-            if ! old_SHA256=$(wget_retry -qO- "$base_url/geoip.dat.sha256sum" | awk '{print $1}'); then
-                echo "错误：从 $base_url/geoip.dat.sha256sum 获取旧的 geoip.dat 校验和失败" >&2
-                return 1
-            fi
-            local new_SHA256
-            if ! new_SHA256=$(wget_retry -qO- "$base_url/geoip-only-cn-private.dat.sha256sum" | awk '{print $1}'); then
-                echo "错误：从 $base_url/geoip-only-cn-private.dat.sha256sum 获取新的 geoip-only-cn-private.dat 校验和失败" >&2
-                return 1
-            fi
-            if [ -n "$old_SHA256" ] && [ -n "$new_SHA256" ]; then
-                if grep -q "$old_SHA256" "$geodata_path"; then
-                    sed -i "s|=geoip.dat|=geoip-only-cn-private.dat|g" "$geodata_path"
-                    sed -i "s/$old_SHA256/$new_SHA256/g" "$geodata_path"
-                fi
-            fi
-        fi
-    fi
+    local package_dir
+    package_dir=$(get_custom_feed_package_dir) || return 1
+    python3 - "$BUILD_DIR" "$package_dir/v2ray-geodata/Makefile" <<'PY'
+from pathlib import Path
+import re
+import stat
+import sys
+import tempfile
+
+# v2fly/geoip 202612050636, verified against both release assets. Only
+# change the reviewed download block, never the installed geoip.dat path.
+def download(filename, digest):
+    return [
+        b"GEOIP_VER:=202612050636",
+        b"GEOIP_FILE:=" + filename + b".$(GEOIP_VER)",
+        b"define Download/geoip",
+        b"  URL:=https://github.com/v2fly/geoip/releases/download/$(GEOIP_VER)/",
+        b"  URL_FILE:=" + filename,
+        b"  FILE:=$(GEOIP_FILE)",
+        b"  HASH:=" + digest,
+        b"endef",
+    ]
+
+
+full = download(b"geoip.dat", b"abfb82e23d03573848fd58c2504813a95ad409abec6e2b234f287a69bae54579")
+cn = download(b"geoip-only-cn-private.dat", b"8d7156bb28f76e26eed184e39cf3f87e27300f0844086e998f448bb681ed62ba")
+recipe = Path(sys.argv[2])
+if not recipe.is_file() or recipe.is_symlink() or not recipe.resolve().is_relative_to(Path(sys.argv[1]).resolve()):
+    sys.exit(f"Missing or invalid build-local GeoIP recipe: {recipe}")
+
+# The pinned small-package recipe mixes LF and CRLF. Keep every line ending.
+raw = recipe.read_bytes().splitlines(keepends=True)
+lines = [line.rstrip(b"\r\n") for line in raw]
+control = re.compile(rb"^\s*(?:(?:override|export|private)\s+)*(?:GEOIP_(?:VER|FILE)\b|define\s+Download/geoip\b)")
+indices = [i for i, line in enumerate(lines) if control.match(line)]
+if len(indices) != 3:
+    sys.exit("GeoIP declarations are missing or duplicated")
+start = indices[0]
+current = lines[start:start + len(full)]
+if current == cn:
+    sys.exit(0)
+if current != full:
+    sys.exit("Unreviewed GeoIP version, filename, source or digest")
+
+for i, line in enumerate(cn, start):
+    raw[i] = line + raw[i][len(lines[i]):]
+with tempfile.TemporaryDirectory(dir=recipe.parent, prefix=".geoip-") as scratch:
+    staged = Path(scratch) / recipe.name
+    staged.write_bytes(b"".join(raw))
+    staged.chmod(stat.S_IMODE(recipe.stat().st_mode))
+    staged.replace(recipe)
+PY
 }
 
 
