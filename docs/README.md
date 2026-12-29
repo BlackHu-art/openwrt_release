@@ -17,6 +17,7 @@
 ## 当前集成说明
 
 - [正式发布与版本查询](maintenance/releases.md)说明新标签、校验清单及失败重跑规则。
+- [固件历史清理](../CLEANUP_GUIDE.md)说明自动触发、按配置保留版本、编译记录和手动预览。
 - [2026-12-29 上游修复](maintenance/upstream-repairs-2026-12-29.md)说明本轮组件更新与发布改动。
 
 - [2026-12-27 固件更新与全量编译](maintenance/upstream-repairs-2026-12-27.md)记录上轮来源、插件修复与产物校验。

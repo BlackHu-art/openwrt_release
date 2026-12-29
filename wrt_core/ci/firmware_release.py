@@ -155,6 +155,8 @@ def github(method, path, data=None):
                 connection.request(method, url, data, headers)
             response = connection.getresponse()
             payload = response.read()
+            if method == "DELETE" and response.status == 204:
+                return None
             if 200 <= response.status < 300:
                 return json.loads(payload)
             # Only retry writes explicitly rejected by the rate limiter. An

@@ -85,3 +85,4 @@ bash tests/test_docker_stack_gate.sh
 bash tests/test_packit_rootfs.sh
 python tests/test_workflow_inputs.py
 python tests/test_firmware_release.py
+python tests/test_cleanup_history.py

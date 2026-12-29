@@ -1,245 +1,30 @@
-# 编译环境清理指南
+# 固件历史清理
 
-## 📌 问题背景
+[Cleanup Firmware History](https://github.com/BlackHu-art/openwrt_release/actions/workflows/cleanup_history.yml) 独立于编译和发布任务。仅本仓库 `master` 上手动发起的固件工作流成功后自动运行。失败、取消、其他分支和回归测试均不会触发删除。全量发布等所有机型完成后再清理一次。
 
-由于缓存键配置不一致，导致不同设备的编译产物相互覆盖，造成编译环境混乱。
+| 触发来源 | 自动执行内容 |
+| --- | --- |
+| Build WRT | 清理已完成的编译和发布运行 |
+| Release WRT、Release Wrt - All Models | 清理旧版、附件及标签，随后清理已完成的编译和发布运行 |
 
-## ✅ 已完成的修复
+## 保留范围
 
-### 1. 创建了清理工作流
-- **文件**: `.github/workflows/cleanup_environment.yml`
-- **功能**: 提供灵活的缓存、Release 和工作流记录清理功能
+- 每个编译配置按正式发布时间保留最近 **2** 份，ImmortalWrt 和 LiBwrt 分开计算。只识别当前配置、两种完整固件标签格式和 GitHub Actions 发布的正式版本。早期版本的 Release、附件及标签会永久删除，旧链接随后失效。没有关联 Release 的固件标签须早于同配置保留的两个构建日期才会清理。
+- 手工发布、草稿、预发布、不可变版本、注释标签、无法识别的标签和上传不完整的版本均保留。标签只删除，不移动、不复用。
+- 三个固件入口跨分支合计按创建时间保留最近 **10** 条已完成的手动运行，额外保护本次触发的任务和保留版新标签引用的运行。删除运行会一并清除其日志和 Actions 产物。运行中、排队中、回归测试及清理任务不参与计数。
+- 清理不操作 Actions 缓存、开发机上的文件或本地标签。GitHub 的日志和产物到期规则仍然有效。
 
-### 2. 修复了所有工作流的缓存隔离问题
+## 手动预览和执行
 
-#### 修复的文件列表：
-- ✅ `.github/workflows/release_wrt_all.yml` - 批量构建工作流
-- ✅ `.github/workflows/release_wrt.yml` - 单设备发布工作流
-- ✅ `.github/workflows/build_wrt.yml` - 单设备构建工作流
+在工作流页面点 **Run workflow**，选择 `master`。默认 `preview` 仅读取元数据。在 **Apply firmware retention policy** 步骤中查看标签、提交、附件数、运行编号和 `Tag plan SHA256`。
 
-#### 修复内容：
-**修改前（❌ 错误）：**
-```yaml
-key: ${{ matrix.os }}-${{ env.REPO_HASH }}-${{ env.BUILD_DATE }}
-# 缺少设备标识，所有设备共享同一缓存
-```
+| mode | 操作 |
+| --- | --- |
+| `preview` | 预览标签和运行清单 |
+| `tags` | 删除达到清理条件的旧 Release、附件及标签，保留编译记录 |
+| `runs` | 仅清理编译和发布运行，保留所有 Release 与标签 |
+| `all` | 先执行 `tags`，再清理运行 |
 
-**修改后（✅ 正确）：**
-```yaml
-# release_wrt.yml 和 build_wrt.yml
-key: ${{ matrix.os }}-${{ inputs.model }}-${{ env.REPO_HASH }}-${{ env.BUILD_DATE }}
+执行 `tags` 或 `all` 时可以把预览的摘要填入 `expected_plan`。它只约束标签和关联发布清单，清单变化时会在删除前停止。各次清理串行执行。脚本会在删除前复查版本、附件、标签指向及运行状态。若遇冲突或请求失败，先检查实际保留内容，再重新预览剩余候选。已删除的内容不会回滚。
 
-# release_wrt_all.yml 只把 matrix.model 传给可复用的 release_wrt.yml。
-# 实际缓存键由被调用的 release_wrt.yml 生成。
-```
-
----
-
-## 🚀 清理步骤
-
-### 第一步：执行完全清理
-
-1. 进入 GitHub 仓库的 **Actions** 页面
-2. 选择 **Cleanup Build Environment** 工作流
-3. 点击 **Run workflow**
-4. 配置参数：
-   ```
-   Cleanup Type: all
-   Model Filter: (留空)
-   ```
-5. 点击 **Run workflow**
-
-这将清理：
-- ✅ 所有 GitHub Actions 缓存
-- ✅ 所有 Release 发布
-- ✅ 所有工作流运行记录
-- ✅ 本地构建产物（如果存在）
-
-### 第二步：验证清理结果
-
-清理完成后，检查：
-- [Actions Caches](https://github.com/ZqinKing/wrt_release/actions/caches) - 应该为空或很少
-- [Releases](https://github.com/ZqinKing/wrt_release/releases) - 应该为空
-- [Workflow Runs](https://github.com/ZqinKing/wrt_release/actions) - 只保留最近的清理记录
-
-### 第三步：重新构建
-
-现在可以安全地重新触发构建：
-- 手动触发：**Build WRT** 或 **Release Wrt - All Models**
-- 自动触发：推送代码到 master 分支
-
----
-
-## 📖 清理工作流使用说明
-
-### 清理类型说明
-
-| 类型 | 说明 | 适用场景 |
-|------|------|----------|
-| `all` | 清理所有内容 | 环境严重混乱，需要完全重置 |
-| `cache_only` | 仅清理缓存 | 怀疑缓存损坏或冲突 |
-| `releases_only` | 仅清理 Release | 需要清理旧的发布版本 |
-| `workflow_runs_only` | 仅清理工作流记录 | 减少工作流历史记录 |
-
-### 模型过滤器说明
-
-- **留空**: 清理所有设备的资源
-- **指定设备名**: 仅清理特定设备（如 `jdcloud_ipq60xx_immwrt`）
-
-### 示例场景
-
-#### 场景 1: 单个设备出现问题
-```
-Cleanup Type: cache_only
-Model Filter: jdcloud_ipq60xx_immwrt
-```
-
-#### 场景 2: 清理旧版本 Release
-```
-Cleanup Type: releases_only
-Model Filter: (留空)
-```
-
-#### 场景 3: 完全重置环境
-```
-Cleanup Type: all
-Model Filter: (留空)
-```
-
----
-
-## 🔍 缓存键设计原理
-
-### 正确的缓存键格式
-
-#### 单设备工作流（release_wrt.yml / build_wrt.yml）
-```yaml
-key: ${{ matrix.os }}-${{ inputs.model }}-${{ env.REPO_HASH }}-${{ env.BUILD_DATE }}
-```
-
-#### 批量构建工作流（release_wrt_all.yml）
-`release_wrt_all.yml` 只将 `matrix.model` 传递给可复用的 `release_wrt.yml`；
-缓存键由被调用的工作流生成。
-
-**组成部分**:
-1. `${{ matrix.os }}` - 操作系统标识（ubuntu-24.04）
-2. **`${{ inputs.model }}`** - **设备唯一标识**（关键！）；批量工作流传入的 `matrix.model` 会成为该输入
-3. `${{ env.REPO_HASH }}` - 由 Pre Clone 根据实际解析到的提交生成的源码版本哈希
-4. `${{ env.BUILD_DATE }}` - 构建时间戳
-
-### 为什么需要设备标识？
-
-| 设备 | 架构 | 工具链 | 是否兼容 |
-|------|------|--------|----------|
-| jdcloud_ipq60xx_* | ARM64 (IPQ60xx) | aarch64-openwrt-linux-* | ❌ |
-| x64_immwrt | x86_64 | x86_64-openwrt-linux-* | ❌ |
-| link_nn6000v2_* | ARM64 (MTK) | aarch64-openwrt-linux-* | ❌ |
-
-**结论**: 不同设备的工具链完全不兼容，必须通过设备标识隔离缓存！
-
-### 同时编译的问题演示
-
-假设同时触发两个设备编译：
-
-**时间线：**
-```
-T1: jdcloud_ipq60xx_immwrt 开始编译
-    → 写入缓存: ubuntu-24.04-abc123-xxx
-    
-T2: x64_immwrt 开始编译（如果没有设备标识）
-    → 覆盖同一缓存: ubuntu-24.04-abc123-xxx ❌
-    
-T3: jdcloud 读取缓存
-    → 读到 x64 的工具链 💥
-    
-T4: 编译失败
-    → error: cannot execute binary file: Exec format error
-```
-
-**修复后：**
-```
-T1: jdcloud_ipq60xx_immwrt 开始编译
-    → 写入缓存: ubuntu-24.04-jdcloud_ipq60xx_immwrt-abc123-xxx ✅
-    
-T2: x64_immwrt 开始编译
-    → 写入缓存: ubuntu-24.04-x64_immwrt-abc123-xxx ✅
-    
-T3: 两个设备各自读取自己的缓存
-    → 互不干扰，编译成功 ✅
-```
-
----
-
-## ⚠️ 注意事项
-
-1. **清理操作不可逆**: 删除的缓存和 Release 无法恢复
-2. **首次构建会变慢**: 清理后首次构建需要重新下载所有依赖
-3. **建议定期清理**: 
-   - 每周清理一次旧 Release（保留最近 2-3 个版本）
-   - 每月清理一次工作流记录
-   - 缓存会自动管理，无需手动清理
-
-4. **监控缓存命中率**: 
-   - 在构建日志中查看 "Cache restored from key" 表示命中
-   - 查看 "Cache not found for input key" 表示未命中（正常，首次构建）
-
-5. **同时编译安全性**: 
-   - ✅ 修复后可以安全地同时编译多个设备
-   - ✅ 每个设备使用独立的缓存空间
-   - ✅ 不会发生工具链冲突
-
----
-
-## 🛠️ 故障排查
-
-### 问题 1: 清理工作流权限不足
-**症状**: `gh cache delete` 返回 403 错误  
-**解决**: 确保工作流有 `actions: write` 权限（已配置）
-
-### 问题 2: 缓存删除失败
-**症状**: 显示 "✗ Failed"  
-**解决**: 
-- 检查 GitHub Token 权限
-- 手动在 Actions → Caches 页面删除
-
-### 问题 3: 编译仍然失败
-**症状**: 清理后重新构建仍失败  
-**解决**:
-1. 确认所有工作流文件已正确修复（包含设备标识）
-2. 检查 `.ini` 配置文件是否正确
-3. 查看详细构建日志定位具体错误
-
-### 问题 4: 同时编译时某个设备失败
-**症状**: 单独编译成功，但同时编译时失败  
-**解决**:
-1. 检查缓存键是否包含设备标识
-2. 运行清理工作流清除旧缓存
-3. 重新触发构建
-
----
-
-## 📊 最佳实践
-
-1. **开发阶段**: 使用 `build_wrt.yml` 单设备测试
-2. **发布阶段**: 使用 `release_wrt_all.yml` 批量构建
-3. **维护阶段**: 定期运行 `cleanup_environment.yml` 保持环境整洁
-4. **监控**: 关注缓存命中率和构建成功率
-5. **并发控制**: 
-   - 修复后可以安全地同时编译多个设备
-   - 如需限制并发数，可在工作流中添加 `max-parallel` 设置
-
----
-
-## 📝 修复历史
-
-### 2026-04-09
-- ✅ 创建清理工作流 `cleanup_environment.yml`
-- ✅ 修复 `release_wrt_all.yml` 缓存键（添加 `matrix.model`）
-- ✅ 修复 `release_wrt.yml` 缓存键（添加 `inputs.model`）
-- ✅ 修复 `build_wrt.yml` 缓存键（添加 `inputs.model`）
-- ✅ 同步更新所有缓存清理逻辑
-
----
-
-**最后更新**: 2026-04-09  
-**维护者**: ZqinKing
+参见[工作流](.github/workflows/cleanup_history.yml)、[清理脚本](wrt_core/ci/cleanup_history.py)和[正式发布规则](docs/maintenance/releases.md)。

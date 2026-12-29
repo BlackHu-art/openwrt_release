@@ -8,7 +8,8 @@
 | --- | --- | --- |
 | 只检查源码和配置 | Build WRT 选择 `config_only` | 配置文件和日志 |
 | 编译单个或全部配置 | Build WRT 选择机型或 `all`，模式选 `firmware` | 运行页面底部的 Artifacts，含固件和校验清单，不发布 Release |
-| 公开发布 | Release WRT 或 Release Wrt - All Models | 每份配置创建独立标签和新 Release，保留所有历史版本和附件 |
+| 公开发布 | Release WRT 或 Release Wrt - All Models | 每份配置创建独立标签和新 Release，按配置保留最近 2 份正式版 |
+| [清理历史](CLEANUP_GUIDE.md) | Cleanup Firmware History | 成功构建或发布后自动运行，也可手动预览 |
 
 ## 下载对应机型的最新正式版
 
@@ -19,7 +20,7 @@ python3 wrt_core/ci/latest_release.py jdcloud_ipq60xx_immwrt
 python3 wrt_core/ci/latest_release.py jdcloud_ipq60xx_libwrt
 ```
 
-每次发布都会创建新标签，包含配置名、内核版本、构建日期、唯一运行编号、尝试号和提交短码。旧链接仍指向原版。下载后请使用同一版本的 `sha256sums.txt` 核对文件。N1 使用 Packit 最终镜像，x64 请区分 ext4 与 squashfs。详见[发布规则与校验方法](docs/maintenance/releases.md)。
+每次发布都会创建新标签，包含配置名、内核版本、构建日期、唯一运行编号、尝试号和提交短码。旧版清理后原链接失效。下载后请使用同一版本的 `sha256sums.txt` 核对文件。N1 使用 Packit 最终镜像，x64 请区分 ext4 与 squashfs。详见[发布规则与校验方法](docs/maintenance/releases.md)。
 
 本地构建从下文开始。维护者可从[快速开始](docs/maintenance/quickstart.md)了解环境和验证方法。
 

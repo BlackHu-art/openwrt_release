@@ -79,8 +79,30 @@ def read(name):
 for workflow in ci.glob("*.yml"):
     raw = workflow.read_text()
     for forbidden in ("gh cache delete", "gh release delete", "gh run delete", "cleanup-tag", "KEEP_RUNS",
-                      "KEEP_RELEASE", "skip_cleanup", "actions: write", "action-gh-release", " --clobber", "-X DELETE"):
+                      "KEEP_RELEASE", "skip_cleanup", "action-gh-release", " --clobber", "-X DELETE"):
         assert forbidden not in raw, (workflow.name, forbidden)
+    if workflow.name != "cleanup_history.yml":
+        assert "actions: write" not in raw and "cleanup_history.py" not in raw
+
+cleanup = read("cleanup_history.yml")
+events = cleanup.get("on", cleanup.get(True))
+assert set(events) == {"workflow_dispatch", "workflow_run"}
+assert events["workflow_run"] == {
+    "types": ["completed"], "branches": ["master"],
+    "workflows": [read(name + ".yml")["name"] for name in ("build_wrt", "release_wrt", "release_wrt_all")],
+}
+assert events["workflow_dispatch"]["inputs"]["mode"]["default"] == "preview"
+assert cleanup["permissions"] == {} and cleanup["concurrency"]["cancel-in-progress"] is False
+job = cleanup["jobs"]["cleanup"]
+assert job["permissions"] == {"contents": "write", "actions": "write"}
+for guard in ("refs/heads/master", "conclusion == 'success'", "head_repository.full_name == github.repository",
+              "workflow_run.event == 'workflow_dispatch'", "head_branch == 'master'"):
+    assert guard in job["if"]
+checkout, clean = job["steps"]
+assert checkout["uses"].startswith("actions/checkout@")
+assert checkout["with"] == {"ref": "${{ github.sha }}", "persist-credentials": False}
+assert clean["run"] == "python3 -u wrt_core/ci/cleanup_history.py"
+assert "'Build WRT' && 'runs'" in clean["env"]["MODE"]
 
 entry = read("release_wrt.yml")
 triggers = entry.get("on", entry.get(True))

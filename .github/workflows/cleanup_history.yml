@@ -1,0 +1,53 @@
+name: Cleanup Firmware History
+run-name: Cleanup Firmware History - ${{ inputs.mode || github.event.workflow_run.name }}
+
+on:
+  workflow_run:
+    workflows: ["Build WRT", "Release WRT", "Release Wrt - All Models"]
+    branches: [master]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "preview 只读，tags 清理旧发布及标签，runs 清理编译记录，all 同时执行"
+        required: true
+        type: choice
+        default: preview
+        options: [preview, tags, runs, all]
+      expected_plan:
+        description: "可选，限定为预览中的 Tag plan SHA256"
+        type: string
+        required: false
+
+permissions: {}
+concurrency:
+  group: cleanup-firmware-history
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    if: >-
+      github.repository == 'BlackHu-art/openwrt_release' &&
+      github.ref == 'refs/heads/master' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'workflow_dispatch' &&
+        github.event.workflow_run.head_branch == 'master' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v7.0.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Apply firmware retention policy
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ github.event_name == 'workflow_run' && (github.event.workflow_run.name == 'Build WRT' && 'runs' || 'all') || inputs.mode || 'preview' }}
+          EXPECTED_PLAN: ${{ inputs.expected_plan }}
+          TRIGGER_RUN: ${{ github.event.workflow_run.id }}
+        run: python3 -u wrt_core/ci/cleanup_history.py
