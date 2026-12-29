@@ -88,6 +88,15 @@ class Release(unittest.TestCase):
             self.assertIn(field, a["body"])
         self.assertEqual({f["name"] for f in a["assets"]}, {p.name for p in self.folder.iterdir()})
         self.assertEqual(len(a["assets"]), 2)
+        front, marker, details = a["body"].partition("<details>")
+        self.assertTrue(marker)
+        self.assertIn("📦 内核版本：`6.6.120`", front)
+        self.assertIn("🔧 默认 LAN 地址：`10.0.0.1`", front)
+        self.assertNotIn("Wi-Fi", front)
+        self.assertNotIn("Installed Plugins", front)
+        self.assertIn("Packit", front)
+        self.assertIn("flippy-94+.img.gz", details)
+        self.assertTrue(details.endswith("</details>"))
         self.assertEqual(self.fake.calls.count(("PATCH","releases/71")), 1)
         self.env["GITHUB_RUN_ATTEMPT"] = "3"
         self.fake = FakeGitHub()
@@ -149,7 +158,8 @@ class Release(unittest.TestCase):
 
     def test_fail_closed_before_any_write(self):
         for key, invalid in (("GITHUB_REF","refs/heads/test"),("GITHUB_SHA","master"),
-                             ("CORE_SHA","c"*40),("CHECKSUM_SHA","e"*64),("BUILD_ATTEMPT","99")):
+                             ("CORE_SHA","c"*40),("CHECKSUM_SHA","e"*64),("BUILD_ATTEMPT","99"),
+                             ("BUILD_DATE", "26.02.30_00.00.00")):
             old = self.env[key]
             self.env[key] = invalid
             with self.subTest(key=key), self.assertRaises(ValueError):
@@ -219,6 +229,45 @@ class Release(unittest.TestCase):
         self.assertIn("luci-app-openclash", self.fake.saved["body"])
         self.assertIn("6.18.68",self.fake.saved["name"])
         self.assertEqual(len(self.fake.saved["assets"]),5)
+        self.assertNotIn("Wi-Fi", self.fake.saved["body"])
+
+    def test_release_summary_keeps_device_defaults_and_three_column_plugin_list(self):
+        self.model = "jdcloud_ipq60xx_libwrt"
+        self.env["CORE_SHA"] = release.core_commit(self.model)
+        self.folder = self.work / "firmware"
+        self.folder.mkdir()
+        for board in ("jdcloud_re-ss-01", "jdcloud_re-cs-02", "jdcloud_re-cs-07", "redmi_ax5-jdcloud"):
+            (self.folder / f"libwrt-{board}-squashfs-sysupgrade.bin").write_bytes(board.encode())
+        for board, apps in (("a", ["store", "oaf", "homeproxy"]), ("b", ["store", "argon-config"])):
+            (self.folder / f"{board}.manifest").write_text(
+                "kernel - 6.12.122~abc\n" + "".join(f"luci-app-{app} - 1\n" for app in apps))
+        kmods = self.work / "action_build/bin/targets/arch/packages"
+        kmods.mkdir(parents=True)
+        (kmods / "kmod-driver_6.12.122.ipk").write_bytes(b"module")
+        release.package_kmods(self.work, self.model)
+        self.env["CHECKSUM_SHA"] = release.write_checksums(self.folder)
+        self.publish()
+        front, marker, details = self.fake.saved["body"].partition("<details>")
+        self.assertTrue(marker)
+        self.assertIn("**适用机型**：京东云雅典娜", front)
+        self.assertIn("太乙（RE-CS-07）", front)
+        self.assertIn("初始 Wi-Fi 密码：`12345678`", front)
+        self.assertIn("不含太乙", front)
+        self.assertIn("🧩 Installed Plugins", front)
+        rows = front.split("```")[1].strip().splitlines()
+        self.assertEqual([line.split() for line in rows], [
+            ["luci-app-argon-config", "luci-app-homeproxy", "luci-app-oaf"], ["luci-app-store"]])
+        for value in (SHA, self.env["CORE_SHA"], self.env["CHECKSUM_SHA"],
+                      "/actions/runs/98765/attempts/1", "sha256sum --ignore-missing", "sysupgrade.bin"):
+            self.assertNotIn(value, front)
+            self.assertIn(value, details)
+        self.assertEqual(details.count("sysupgrade.bin"), 4)
+
+    def test_plugin_name_cannot_break_out_of_the_plugin_list(self):
+        with self.assertRaisesRegex(ValueError, "Invalid LuCI plugin"):
+            release.release_body("redmi_ax5_immwrt", "6.18.41", ["luci-app-oaf\n```"], ["image.bin"],
+                                 root="https://github.com/owner/repo", sha=SHA, source="b" * 40,
+                                 run="123", build_attempt="1", attempt="1", checksum="c" * 64)
 
 
 if __name__ == "__main__":

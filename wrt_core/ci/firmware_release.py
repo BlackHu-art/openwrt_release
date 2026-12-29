@@ -184,6 +184,54 @@ def check_assets(record, folder, hashes):
                 and asset.get("digest") == "sha256:" + hashes[name], f"Release asset mismatch: {name}")
 
 
+def release_body(model, kernel, plugins, images, *, root, sha, source, run, build_attempt, attempt, checksum):
+    device = model.rsplit("_", 1)[0]
+    devices = DEVICES[device]
+    if device == "jdcloud_ipq60xx":
+        devices = "京东云雅典娜（RE-CS-02）、亚瑟（RE-SS-01）、太乙（RE-CS-07）、红米 AX5 京东云版"
+    lines = [f"**适用机型**：{devices}", "",
+             f"- 📦 内核版本：`{kernel}`",
+             "- 🔧 默认 LAN 地址：`10.0.0.1`"]
+    # Only boards handled by patches/992_set-wifi-uci.sh get this initial key.
+    if device in {"aliyun_ap8220", "cmcc_rax3000m", "gemtek_w1701k", "jdcloud_ipq60xx",
+                  "link_nn6000v2", "linksys_mx4x00", "qihoo_360v6", "redmi_ax5", "redmi_ax6"}:
+        note = "（不含太乙）" if device == "jdcloud_ipq60xx" else ""
+        lines.append(f"- 📶 初始 Wi-Fi 密码：`12345678`{note}")
+
+    hint = {
+        "jdcloud_ipq60xx": "请按机身板号选择升级文件。红米 AX5 京东云版对应 `redmi_ax5-jdcloud`。",
+        "linksys_mx4x00": "MX4200 请区分 v1 和 v2，MX4300 请选择文件名含 `mx4300` 的镜像。",
+        "redmi_ax6": "请按当前分区布局选择 `redmi_ax6-stock` 或 `redmi_ax6` 镜像。",
+        "x64": "提供 ext4 和 squashfs 两种 EFI 镜像，请按所需文件系统选择。",
+        "n1": "请下载 Packit 打包的 `.img.gz` 镜像，校验通过后再写入启动介质。",
+    }.get(device, "升级已有系统时，请核对硬件版本和分区布局，再选择对应的 `sysupgrade` 镜像。")
+    lines.extend(["", hint])
+    if plugins:
+        apps = sorted(set(plugins))
+        require(all(re.fullmatch(r"luci-app-[A-Za-z0-9_-]+", app) for app in apps),
+                "Invalid LuCI plugin name")
+        width = max(29, max(map(len, apps)) + 1)
+        lines.extend(["", "🧩 Installed Plugins:", "```"])
+        for start in range(0, len(apps), 3):
+            lines.append("".join(app.ljust(width) for app in apps[start:start + 3]).rstrip())
+        lines.append("```")
+
+    lines.extend(["", "<details>", "<summary>镜像文件、SHA-256 校验与编译记录</summary>", "",
+                  "**主要镜像**", ""])
+    lines.extend(f"- `{name}`" for name in images)
+    lines.extend(["", "**下载校验**", "",
+                  f"将镜像和本页的 `{SUMS}` 放在同一目录，运行以下命令，确认所选文件显示 `OK`。", "",
+                  "```sh", f"sha256sum --ignore-missing -c {SUMS}", "```", "",
+                  f"校验清单 SHA-256：`{checksum}`", "",
+                  "**编译记录**", "",
+                  f"- 设备配置 [`{model}`]({root}/blob/{sha}/wrt_core/compilecfg/{model}.ini)",
+                  f"- 项目提交 [`{sha}`]({root}/commit/{sha})",
+                  f"- 固件源码 `{source}`",
+                  f"- [Actions #{run}]({root}/actions/runs/{run}/attempts/{build_attempt})，发布尝试 {attempt}",
+                  "", "</details>"])
+    return "\n".join(lines)
+
+
 def publish(folder, model, api=github):
     env = os.environ
     sha, run, attempt = env["GITHUB_SHA"], env["GITHUB_RUN_ID"], env["GITHUB_RUN_ATTEMPT"]
@@ -198,23 +246,11 @@ def publish(folder, model, api=github):
     hashes, kernel, primary = validate(folder, model, env["CHECKSUM_SHA"])
     tag = f"{model}_k{kernel}_{day:%Y%m%d}_r{run}.{attempt}_{sha[:12]}"
     root = "https://github.com/" + env["GITHUB_REPOSITORY"]
-    devices = DEVICES[model.rsplit("_", 1)[0]]
-    if model.startswith("jdcloud_ipq60xx_"):
-        devices = "京东云雅典娜（RE-CS-02）、亚瑟（RE-SS-01）、太乙（RE-CS-07）、红米 AX5 京东云版"
-    plugins = sorted({item for m in folder.glob("*.manifest")
-                      for item in re.findall(r"^luci-app-[A-Za-z0-9_-]+", m.read_text(), re.M)})
-    body = [f"适用机型为 {devices}。请核对硬件版本、分区布局及升级方式。", "",
-            f"- 配置 `{model}`，内核 `{kernel}`",
-            f"- 项目提交 [`{sha}`]({root}/commit/{sha})",
-            f"- 固件源码 `{source}`，见[配置文件]({root}/blob/{sha}/wrt_core/compilecfg/{model}.ini)",
-            f"- [编译记录]({root}/actions/runs/{run}/attempts/{build_attempt})，发布尝试 {attempt}",
-            f"- `{SUMS}` 的 SHA-256 为 `{hashes[SUMS]}`", "", "### 主要镜像", ""]
-    body.extend(f"- `{image.name}`" for image in primary)
-    body.extend(["", "下载对应文件后，在同一目录执行 `sha256sum --ignore-missing -c sha256sums.txt`，核对所选文件显示 OK。"])
-    if model == N1:
-        body.append("N1 使用 Packit 最终镜像，原始 ARM 内核模块与该镜像不配套。")
-    if plugins:
-        body.extend(["", "### 构建清单中的管理界面插件", "", "、".join(plugins)])
+    plugins = {item for m in folder.glob("*.manifest")
+               for item in re.findall(r"^luci-app-[A-Za-z0-9_-]+", m.read_text(), re.M)}
+    body = release_body(model, kernel, plugins, [image.name for image in primary],
+                        root=root, sha=sha, source=source, run=run, build_attempt=build_attempt,
+                        attempt=attempt, checksum=hashes[SUMS])
     # Creating a ref is atomic. A collision must fail before any release mutation.
     ref = "refs/tags/" + tag
     created = api("POST", "git/refs", {"ref": ref, "sha": sha})
@@ -225,7 +261,7 @@ def publish(folder, model, api=github):
 
     check_ref(created)
     draft = api("POST", "releases", {"tag_name": tag, "target_commitish": sha, "name": title(model, kernel, day),
-                                    "body": "\n".join(body), "draft": True, "prerelease": False})
+                                    "body": body, "draft": True, "prerelease": False})
     path = f"releases/{draft['id']}"
 
     def check_release(record, is_draft):
